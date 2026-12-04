@@ -1,6 +1,6 @@
 import 'package:sqflite/sqflite.dart';
 
-import '../ui/data/database/database_initializer.dart';
+import '../ui/data/service/db_service.dart';
 import 'identidade_firebase.dart';
 import 'sync_api_cliente.dart';
 import 'sync_erros.dart';
@@ -19,22 +19,44 @@ export 'sync_motor.dart' show ResultadoSync, SyncMotor;
 /// antes: banco local, zero rede. Ligar e uma decisao de build, nao um default
 /// que vaza para producao sem ninguem ter escolhido o servidor.
 abstract final class Sync {
-  /// Raiz da API, vinda do build:
+  /// Endereço que entrou no build, via `--dart-define=VOX_SYNC_API`.
   ///
-  /// ```
-  /// flutter run --dart-define=VOX_SYNC_API=http://10.0.2.2:8080
-  /// ```
-  ///
-  /// `10.0.2.2` e como o emulador Android alcanca o `localhost` da maquina;
-  /// no iOS Simulator e `localhost` mesmo, e em aparelho fisico e o IP da
-  /// maquina na rede local.
-  static const String urlApi = String.fromEnvironment(
+  /// Parâmetros pode substituir este valor. Sem os dois, o sync fica desligado.
+  static const String urlCompilada = String.fromEnvironment(
     'VOX_SYNC_API',
     defaultValue: '',
   );
 
-  /// `false` quando o build nao aponta para servidor nenhum.
+  /// Raiz da API em uso agora, sem barra no fim.
+  ///
+  /// Começa em [urlCompilada]. [usarUrl] troca quando o usuário salva outra
+  /// em Parâmetros, e a próxima rodada já fala com o endereço novo.
+  static String urlApi = urlCompilada;
+
+  /// `false` quando nem o build nem Parâmetros apontam para um servidor.
   static bool get configurado => urlApi.isNotEmpty;
+
+  static final List<void Function(ResultadoSync)> _ouvintes = [];
+
+  /// Avisa quem está na tela quando uma rodada termina.
+  ///
+  /// A Home e os Cartões leem o SQLite uma vez, ao abrir. Sem este aviso, o
+  /// sync grava os cartões do celular e a página continua vazia.
+  static void ouvir(void Function(ResultadoSync) ouvinte) {
+    _ouvintes.add(ouvinte);
+  }
+
+  static void esquecer(void Function(ResultadoSync) ouvinte) {
+    _ouvintes.remove(ouvinte);
+  }
+
+  /// Passa a usar [url]. Vazio desliga o sync. Descarta o cliente antigo.
+  static void usarUrl(String url) {
+    final n = url.trim().replaceAll(RegExp(r'/+$'), '');
+    if (n == urlApi) return;
+    urlApi = n;
+    descartar();
+  }
 
   static SyncMotor? _motor;
   static SyncApiHttp? _transporte;
@@ -49,7 +71,7 @@ abstract final class Sync {
     if (!configurado) return null;
     if (_motor != null) return _motor;
 
-    final Database db = await DatabaseInitializer.initialize();
+    final Database db = await DbService().db;
     final transporte = SyncApiHttp(
       base: Uri.parse(urlApi),
       identidade: IdentidadeFirebase(),
@@ -68,10 +90,16 @@ abstract final class Sync {
     final m = await motor();
     if (m == null) {
       return const ResultadoSync(
-        erro: SyncSemSessao('sync nao configurado neste build'),
+        erro: SyncSemSessao(
+          'Informe a URL de sincronização em Parâmetros.',
+        ),
       );
     }
-    return m.sincronizar();
+    final r = await m.sincronizar();
+    for (final ouvinte in List<void Function(ResultadoSync)>.of(_ouvintes)) {
+      ouvinte(r);
+    }
+    return r;
   }
 
   /// Solta o cliente HTTP. Para teste e para logout.

@@ -17,8 +17,39 @@ class GoogleWebAuth {
       '202142787204-ncee5bav9ain0vsn43fcfh65vmm21gbq.apps.googleusercontent.com';
 
   static final _tokens = StreamController<String>.broadcast();
+  static final _messages = StreamController<String>.broadcast();
 
   static Stream<String> get idTokens => _tokens.stream;
+  static Stream<String> get messages => _messages.stream;
+
+  /// Abre o seletor do Google a partir do clique no botão do app.
+  /// Precisa ser síncrono: se esperar um Future, o Chrome recusa o pedido.
+  static void prompt() {
+    if (_init == null) {
+      _messages.add('O Google ainda está carregando. Clique de novo.');
+      ensureInit();
+      return;
+    }
+    gis.id.prompt((gis.PromptMomentNotification moment) {
+      if (moment.isDismissedMoment()) {
+        if (moment.getDismissedReason() ==
+            gis.MomentDismissedReason.credential_returned) {
+          return;
+        }
+        _messages.add('Login com Google cancelado.');
+        return;
+      }
+      if (moment.isNotDisplayed() || moment.isSkippedMoment()) {
+        final reason = moment.getNotDisplayedReason()?.toString() ??
+            moment.getSkippedReason()?.toString() ??
+            'indisponível';
+        _messages.add(
+          'O Chrome não abriu a conta ($reason). '
+          'Clique em Continuar como Gean.',
+        );
+      }
+    });
+  }
 
   static Future<void>? _init;
 

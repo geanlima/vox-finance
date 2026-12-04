@@ -11,6 +11,7 @@ class AppParametrosService {
 
   static const _kDataInicioUsoMs = 'app_data_inicio_uso_ms';
   static const _kApiBaseUrl = 'app_api_base_url';
+  static const _kSyncApiBaseUrl = 'app_sync_api_base_url';
   static const _kIaChatApiBaseUrl = 'app_ia_chat_api_base_url';
   static const _kUltimaSyncBancoApiMs = 'app_ultima_sync_banco_api_ms';
   static const _kUltimoAvisoSyncBancoAtrasadoMs =
@@ -54,6 +55,31 @@ class AppParametrosService {
     final p = await SharedPreferences.getInstance();
     await p.remove(_kApiBaseUrl);
   }
+
+  /// URL base da sincronização (`/saude`, `/sync/enviar`, `/sync/receber`).
+  ///
+  /// `null` quando o usuário ainda não escolheu uma em Parâmetros. Nesse caso
+  /// o app usa o endereço que veio no build (`VOX_SYNC_API`).
+  Future<String?> getSyncApiBaseUrl() async {
+    final p = await SharedPreferences.getInstance();
+    final raw = p.getString(_kSyncApiBaseUrl);
+    if (raw == null) return null;
+    final v = _semBarraFinal(raw);
+    return v.isEmpty ? null : v;
+  }
+
+  Future<void> setSyncApiBaseUrl(String url) async {
+    final p = await SharedPreferences.getInstance();
+    await p.setString(_kSyncApiBaseUrl, _semBarraFinal(url));
+  }
+
+  Future<void> limparSyncApiBaseUrl() async {
+    final p = await SharedPreferences.getInstance();
+    await p.remove(_kSyncApiBaseUrl);
+  }
+
+  static String _semBarraFinal(String url) =>
+      url.trim().replaceAll(RegExp(r'/+$'), '');
 
   /// URL base do FinTrack IA (`POST /api/Chat`), definida em **Parâmetros**.
   /// `null` quando ainda não foi salva.

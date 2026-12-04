@@ -89,10 +89,14 @@ const List<SyncTable> kSyncTables = [
   SyncTable('fontes_renda'),
   SyncTable('despesas_fixas'),
   SyncTable('lembretes'),
-  SyncTable('pessoas_me_devem'),
+  SyncTable('pessoas_me_devem', fks: {
+    'id_cartao': 'cartao_credito',
+  }),
   SyncTable('planejamentos_despesa'),
   SyncTable('investimento_carteiras'),
-  SyncTable('investimento_bluminers_config'),
+  SyncTable('investimento_bluminers_config', pk: 'id_carteira', fks: {
+    'id_carteira': 'investimento_carteiras',
+  }),
   SyncTable('investimento_bluminers_rentabilidade'),
   SyncTable('monitoramento_precos'),
 
@@ -122,6 +126,7 @@ const List<SyncTable> kSyncTables = [
     'id_cartao': 'cartao_credito',
     'id_conta': 'conta_bancaria',
     'id_categoria_personalizada': 'categorias_personalizadas',
+    'id_subcategoria_personalizada': 'subcategorias_personalizadas',
   }),
 
   // ---- o que depende de lancamentos ----

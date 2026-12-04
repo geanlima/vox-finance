@@ -103,16 +103,21 @@
     function removeSplashFromWeb() {
       document.getElementById("splash")?.remove();
       document.getElementById("splash-branding")?.remove();
+      document.getElementById("vox-boot")?.remove();
+      document.getElementById("vox-boot-error")?.remove();
       document.body.style.background = "transparent";
     }
   </script>
 </head>
 <body>
-  
-  
-  
-  
-  
+  <p id="vox-boot" style="font-family:sans-serif;color:#14532d;text-align:center;margin-top:40vh">Carregando VoxFinance...</p>
+  <p id="vox-boot-error" style="font-family:sans-serif;color:#b91c1c;text-align:center"></p>
+  <script>
+    window.addEventListener('error', function (event) {
+      var el = document.getElementById('vox-boot-error');
+      if (el) el.textContent = String(event.message || event.error || 'Erro ao abrir o app');
+    });
+  </script>
   <script src="flutter_bootstrap.js" async=""></script>
 
 

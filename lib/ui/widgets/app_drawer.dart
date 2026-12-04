@@ -109,9 +109,9 @@ class _AppDrawerState extends State<AppDrawer> {
 
   /// Dispara uma rodada de sync e conta o que aconteceu.
   ///
-  /// So existe em build com `--dart-define=VOX_SYNC_API`. O sync nao roda
-  /// sozinho ainda: quando rodar, sera na volta do background e depois de
-  /// gravar algo, nao por este botao.
+  /// Só aparece quando há uma URL de sincronização (a do build ou a salva
+  /// em Parâmetros). O sync também roda ao entrar e ao voltar para a frente.
+  /// Este botão dispara uma rodada na hora.
   Future<void> _sincronizar() async {
     _snack('Sincronizando...');
     final r = await Sync.agora();
@@ -554,8 +554,7 @@ class _AppDrawerState extends State<AppDrawer> {
               route: SobrePage.routeName,
             ),
 
-            // Aparece so em build que aponta para um servidor. Sem o
-            // dart-define, o app e exatamente o que era antes.
+            // Aparece quando há URL: a do build ou a salva em Parâmetros.
             if (Sync.configurado)
               ListTile(
                 leading: Icon(Icons.sync, color: cs.primary),

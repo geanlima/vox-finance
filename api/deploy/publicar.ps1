@@ -27,7 +27,7 @@ param(
     # A raiz da API vista de fora. Vira `--dart-define=VOX_SYNC_API` no build
     # da web. SEM barra no fim: o cliente monta as URLs por concatenacao
     # (`'$base/sync/tabelas'`), entao uma barra sobrando viraria `//sync`.
-    [string]$UrlApi = 'http://www.gldevelop.com.br/voxfinance-api',
+    [string]$UrlApi = 'https://www.gldevelop.com.br/voxfinance-api',
 
     # `lib/main.dart` e o unico entrypoint do projeto. `lib/main_v1.dart` so
     # declara o widget `VoxFinanceApp`, sem `main()` -- apontar para ele falha

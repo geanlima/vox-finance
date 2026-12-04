@@ -6,6 +6,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
+import 'package:vox_finance/sync/sync.dart';
 import 'package:vox_finance/ui/core/service/session_service.dart';
 import 'package:vox_finance/ui/pages/auth/login_unificado_page.dart';
 import 'package:vox_finance/main_v1.dart' show VoxFinanceApp;
@@ -21,7 +22,7 @@ class AppGatePage extends StatefulWidget {
   State<AppGatePage> createState() => _AppGatePageState();
 }
 
-class _AppGatePageState extends State<AppGatePage> {
+class _AppGatePageState extends State<AppGatePage> with WidgetsBindingObserver {
   bool _loading = true;
   bool _isLogged = false;
 
@@ -65,7 +66,32 @@ class _AppGatePageState extends State<AppGatePage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _boot();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _isLogged) {
+      _sincronizarConta();
+    }
+  }
+
+  /// Manda o SQLite local conversar com o Postgres do Docker.
+  ///
+  /// A tela continua lendo o banco local. Esta rodada só existe para o
+  /// navegador e o celular ficarem com as mesmas linhas. Sem login do
+  /// Firebase não há dono para as linhas, então não há o que sincronizar.
+  void _sincronizarConta() {
+    if (!Sync.configurado) return;
+    if (FirebaseAuth.instance.currentUser == null) return;
+    unawaited(Sync.agora());
   }
 
   Future<void> _boot() async {
@@ -83,6 +109,7 @@ class _AppGatePageState extends State<AppGatePage> {
       _isLogged = logged;
       _loading = false;
     });
+    if (logged) _sincronizarConta();
   }
 
   Future<bool> _checkLogged() async {

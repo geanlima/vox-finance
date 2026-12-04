@@ -3,6 +3,8 @@ import 'bootstrap/db_factory/db_factory.dart';
 import 'bootstrap/firebase_bootstrap.dart';
 import 'package:vox_finance/v2/presentation/pages/gate/app_gate_page.dart';
 import 'package:vox_finance/ui/core/nav/app_navigator.dart';
+import 'package:vox_finance/sync/sync.dart';
+import 'package:vox_finance/ui/core/service/app_parametros_service.dart';
 import 'package:vox_finance/ui/core/service/notifications_service.dart';
 import 'package:vox_finance/ui/core/service/backup_auto_cloud_service.dart';
 import 'package:vox_finance/ui/core/theme/app_theme.dart';
@@ -40,6 +42,9 @@ Future<void> _inicializar(void Function(String) aoProgredir) async {
   await FirebaseBootstrap.ensureInitialized()
       .timeout(const Duration(seconds: 20));
 
+  aoProgredir('Lendo a URL de sincronização...');
+  await _tentar(_aplicarUrlDeSync());
+
   // Opcionais: o app funciona sem eles nesta sessão. Falhar aqui não pode
   // impedir alguém de abrir as próprias finanças — só desliga o recurso até
   // a próxima abertura.
@@ -48,6 +53,14 @@ Future<void> _inicializar(void Function(String) aoProgredir) async {
 
   aoProgredir('Preparando o backup automático...');
   await _tentar(BackupAutoCloudService.initialize());
+}
+
+/// A URL salva em Parâmetros substitui a que veio no build.
+Future<void> _aplicarUrlDeSync() async {
+  final salva = await AppParametrosService.instance.getSyncApiBaseUrl();
+  if (salva != null && salva.isNotEmpty) {
+    Sync.usarUrl(salva);
+  }
 }
 
 /// Roda uma etapa não essencial e engole o que der errado, com prazo.

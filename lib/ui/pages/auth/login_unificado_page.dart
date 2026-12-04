@@ -35,6 +35,8 @@ class _LoginUnificadoPageState extends State<LoginUnificadoPage> {
   bool _obscurePassword = true;
   bool _rememberMe = false;
   StreamSubscription<String>? _webTokenSub;
+  StreamSubscription<String>? _webMessageSub;
+  String? _googleStatus;
 
   void _show(String msg) {
     if (!mounted) return;
@@ -221,12 +223,16 @@ class _LoginUnificadoPageState extends State<LoginUnificadoPage> {
 
   Future<void> _onWebGoogleIdToken(String idToken) async {
     if (_isLoading || idToken.isEmpty) return;
-    setState(() => _isLoading = true);
+    setState(() {
+      _isLoading = true;
+      _googleStatus = 'Conectando sua conta Google...';
+    });
     try {
       final user =
           await FirebaseAuthService.instance.signInWithGoogleIdToken(idToken);
       if (user == null) {
         _show('Login com Google cancelado.');
+        setState(() => _googleStatus = 'Login com Google cancelado.');
         return;
       }
       await SessionService.instance.saveLogin(
@@ -237,10 +243,14 @@ class _LoginUnificadoPageState extends State<LoginUnificadoPage> {
       await _goNextAfterLogin();
     } on FirebaseAuthException catch (e) {
       debugPrint('loginGoogle web FirebaseAuthException: ${e.code} ${e.message}');
-      _show('Erro Google/Firebase: ${_humanFirebaseAuthError(e)}');
+      final msg = 'Erro Google/Firebase: ${_humanFirebaseAuthError(e)}';
+      _show(msg);
+      if (mounted) setState(() => _googleStatus = msg);
     } catch (e) {
       debugPrint('loginGoogle web error: $e');
-      _show('Erro ao entrar com Google: $e');
+      final msg = 'Erro ao entrar com Google: $e';
+      _show(msg);
+      if (mounted) setState(() => _googleStatus = msg);
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -253,9 +263,15 @@ class _LoginUnificadoPageState extends State<LoginUnificadoPage> {
       _webTokenSub = GoogleWebAuth.idTokens.listen(
         _onWebGoogleIdToken,
         onError: (Object error) {
-          _show('Erro ao entrar com Google: $error');
+          final msg = 'Erro ao entrar com Google: $error';
+          _show(msg);
+          if (mounted) setState(() => _googleStatus = msg);
         },
       );
+      _webMessageSub = GoogleWebAuth.messages.listen((message) {
+        _show(message);
+        if (mounted) setState(() => _googleStatus = message);
+      });
     }
     _bootstrapLoginScreen();
   }
@@ -263,6 +279,7 @@ class _LoginUnificadoPageState extends State<LoginUnificadoPage> {
   @override
   void dispose() {
     _webTokenSub?.cancel();
+    _webMessageSub?.cancel();
     _emailController.dispose();
     _senhaController.dispose();
     super.dispose();
@@ -510,9 +527,25 @@ class _LoginUnificadoPageState extends State<LoginUnificadoPage> {
 
                               const SizedBox(height: 24),
 
-                              if (kIsWeb)
-                                buildGoogleWebButton()
-                              else
+                              if (kIsWeb) ...[
+                                GoogleSignInButton(
+                                  onPressed:
+                                      _isLoading ? null : GoogleWebAuth.prompt,
+                                ),
+                                const SizedBox(height: 12),
+                                buildGoogleWebButton(),
+                                if (_googleStatus != null) ...[
+                                  const SizedBox(height: 12),
+                                  Text(
+                                    _googleStatus!,
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      color: colorScheme.error,
+                                      fontSize: 13,
+                                    ),
+                                  ),
+                                ],
+                              ] else
                                 GoogleSignInButton(
                                   onPressed: _isLoading ? null : _loginGoogle,
                                 ),

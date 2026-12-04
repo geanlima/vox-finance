@@ -121,11 +121,17 @@ class SyncMotor {
         naFila: fila,
         orfasLocais: envio.orfas,
         recusadas: envio.recusadas,
+        erro: descida.falha == null ? null : SyncErroHttp(0, descida.falha!),
       );
     } on SyncErro catch (e) {
       // Sem rede e o caso comum, nao excecao de verdade. O que ja foi aplicado
       // antes da falha fica aplicado: cada pagina tem a sua transacao.
       return ResultadoSync(erro: e, naFila: await _tamanhoDaFila());
+    } catch (e) {
+      return ResultadoSync(
+        erro: SyncErroHttp(0, '$e'),
+        naFila: await _tamanhoDaFila(),
+      );
     }
   }
 
@@ -329,14 +335,24 @@ class SyncMotor {
         aparelho: aparelho,
       );
 
+      String? falha;
       if (resposta.mudancas.isNotEmpty) {
-        baixou += await _aplicarPagina(resposta.mudancas, uid);
+        final aplicada = await _aplicarPagina(resposta.mudancas, uid);
+        baixou += aplicada.gravadas;
+        falha = aplicada.falha;
       }
 
       // O cursor so avanca depois de a pagina estar gravada. Se o app morrer
       // no meio, a pagina volta inteira no proximo sync -- aplicar duas vezes
       // a mesma versao nao muda nada, perder uma linha mudaria.
-      if (resposta.cursor > cursor) await _gravarCursor(resposta.cursor);
+      // Uma linha que nao coube tambem segura o cursor: ela volta na proxima
+      // rodada, e o que ja foi gravado permanece.
+      if (falha == null && resposta.cursor > cursor) {
+        await _gravarCursor(resposta.cursor);
+      }
+      if (falha != null) {
+        return _ResultadoDescida(baixou: baixou, falha: falha);
+      }
 
       if (!resposta.temMais) break;
       if (resposta.cursor <= cursor) break; // cursor travado: nao gira em vao
@@ -351,8 +367,12 @@ class SyncMotor {
   /// `db.transaction` e o que torna isso seguro: o sqflite serializa as outras
   /// operacoes da mesma conexao, entao uma escrita da UI nao acontece com a
   /// guarda ligada e nao passa despercebida pelos gatilhos.
-  Future<int> _aplicarPagina(List<Mudanca> mudancas, String uid) async {
+  Future<({int gravadas, String? falha})> _aplicarPagina(
+    List<Mudanca> mudancas,
+    String uid,
+  ) async {
     var aplicadas = 0;
+    String? falha;
 
     await db.transaction((txn) async {
       await _ligarGuarda(txn);
@@ -374,24 +394,37 @@ class SyncMotor {
         // aplicar nesta ordem manda o filho para a fila de entrada, onde ele
         // fica visivel. A ordem inversa gravaria o filho e logo apagaria o
         // pai, deixando FK pendurada que ninguem percebe.
-        for (final m in lapides) {
-          if (await _aplicarUma(txn, tradutor, m, uid) == _Efeito.aplicada) {
-            aplicadas++;
-          }
-        }
-        for (final m in upserts) {
-          if (await _aplicarUma(txn, tradutor, m, uid) == _Efeito.aplicada) {
-            aplicadas++;
+        //
+        // Uma linha que o SQLite recusa nao desfaz as outras: o cartao que
+        // coube fica na tela mesmo se um lancamento mais adiante nao couber.
+        Future<void> aplicar(Mudanca m) async {
+          try {
+            if (await _aplicarUma(txn, tradutor, m, uid) == _Efeito.aplicada) {
+              aplicadas++;
+            }
+          } catch (e) {
+            falha ??= '${m.tabela}/${m.syncId}: $e';
           }
         }
 
-        aplicadas += await _drenarFila(txn, tradutor, uid);
+        for (final m in lapides) {
+          await aplicar(m);
+        }
+        for (final m in upserts) {
+          await aplicar(m);
+        }
+
+        try {
+          aplicadas += await _drenarFila(txn, tradutor, uid);
+        } catch (e) {
+          falha ??= 'fila: $e';
+        }
       } finally {
         await _desligarGuarda(txn);
       }
     });
 
-    return aplicadas;
+    return (gravadas: aplicadas, falha: falha);
   }
 
   /// Aplica uma linha. Assume guarda ligada e transacao aberta.
@@ -478,6 +511,34 @@ class SyncMotor {
           final idLocal = (atual[tabela.pk] as num).toInt();
           tradutor.memorizar(tabela.nome, m.syncId, idLocal);
         } else {
+          // Tabela semeada no navegador (bluminers usa id_carteira = 1) não
+          // tem sync_id ainda. Inserir de novo estoura a PK e desfaz a
+          // transação inteira: cartões e lançamentos somem juntos.
+          final pkValor = linha[tabela.pk];
+          if (tabela.pk != 'id' && pkValor is num) {
+            final ocupada = await txn.query(
+              tabela.nome,
+              columns: [tabela.pk],
+              where: '${tabela.pk} = ?',
+              whereArgs: [pkValor],
+              limit: 1,
+            );
+            if (ocupada.isNotEmpty) {
+              await txn.update(
+                tabela.nome,
+                completa,
+                where: '${tabela.pk} = ?',
+                whereArgs: [pkValor],
+              );
+              tradutor.memorizar(tabela.nome, m.syncId, pkValor.toInt());
+              await txn.delete(
+                kSyncFilaEntradaTable,
+                where: 'tabela = ? AND sync_id = ?',
+                whereArgs: [m.tabela, m.syncId],
+              );
+              return _Efeito.aplicada;
+            }
+          }
           final idLocal = await txn.insert(tabela.nome, completa);
           tradutor.memorizar(tabela.nome, m.syncId, idLocal);
         }
@@ -721,7 +782,8 @@ class _ResultadoEnvio {
 
 class _ResultadoDescida {
   final int baixou;
-  const _ResultadoDescida({required this.baixou});
+  final String? falha;
+  const _ResultadoDescida({required this.baixou, this.falha});
 }
 
 /// UUID v4 para o id deste aparelho. Gerado uma vez e guardado.

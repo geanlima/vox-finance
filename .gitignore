@@ -74,6 +74,9 @@ web/.firebase/
 *.lock
 pubspec.lock
 
+# Senha do Postgres e usuario do Docker Hub. Fica na maquina e no servidor.
+.env
+
 #############################
 # Isar (arquivos gerados)
 #############################

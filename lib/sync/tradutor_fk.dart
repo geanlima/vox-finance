@@ -126,13 +126,22 @@ class TradutorFk {
 
       final tabelaPai = tabela.fks[coluna];
       if (tabelaPai == null) {
-        linha[coluna] = entrada.value;
+        linha[coluna] = _paraSqlite(entrada.value);
         continue;
       }
 
       final valor = entrada.value;
       if (valor == null) {
         linha[coluna] = null;
+        continue;
+      }
+
+      // O celular antigo subiu o id INTEGER local (1, 16) em vez do sync_id.
+      // Tratar isso como "pai ausente" enfileirava o lançamento e a página
+      // inteira deixava de aparecer. Guarda o número; o próximo envio do
+      // celular, já traduzido, corrige o vínculo.
+      if (!_pareceSyncId(valor)) {
+        linha[coluna] = valor is num ? valor.toInt() : int.tryParse('$valor');
         continue;
       }
 
@@ -207,6 +216,20 @@ class TradutorFk {
   void esquecer(String tabela) {
     _syncParaLocal.remove(tabela);
     _localParaSync.remove(tabela);
+  }
+
+  static final RegExp _uuid = RegExp(
+    r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-'
+    r'[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+  );
+
+  bool _pareceSyncId(Object valor) => _uuid.hasMatch(valor.toString());
+
+  /// O JSON traz `true`/`false`. O SQLite do navegador recusa bool numa coluna
+  /// INTEGER e a linha inteira deixa de ser gravada.
+  Object? _paraSqlite(Object? valor) {
+    if (valor is bool) return valor ? 1 : 0;
+    return valor;
   }
 
   /// Nenhuma tabela do sync tem coluna BLOB hoje, e `jsonEncode` morreria com

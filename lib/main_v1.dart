@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
+import 'package:vox_finance/sync/sync.dart';
+import 'package:vox_finance/ui/core/nav/app_navigator.dart';
 import 'package:vox_finance/ui/core/service/theme_controller.dart';
 import 'package:vox_finance/ui/core/theme/app_theme.dart';
 
@@ -68,6 +70,7 @@ class VoxFinanceApp extends StatelessWidget {
           animation: themeController,
           builder: (context, _) {
             return MaterialApp(
+              navigatorKey: AppNavigator.telas,
               title: 'VoxFinance',
               debugShowCheckedModeBanner: false,
               theme: AppTheme.lightTheme,
@@ -75,6 +78,9 @@ class VoxFinanceApp extends StatelessWidget {
               themeMode: themeController.themeMode,
               initialRoute: '/gate',
               routes: _routes(),
+              builder: (context, child) => _AtualizaAposSync(
+                child: child ?? const SizedBox.shrink(),
+              ),
             );
           },
         );
@@ -129,4 +135,64 @@ class VoxFinanceApp extends StatelessWidget {
       '/limpar-historico': (_) => const ZerarBancaPage(),
     };
   }
+}
+
+/// Quando o sync grava linhas vindas do celular, reabre a tela atual.
+///
+/// Cartões, Home e o resto leem o banco só ao abrir. A resposta HTTP chega,
+/// o SQLite é preenchido, e a lista que já estava na tela continua vazia.
+class _AtualizaAposSync extends StatefulWidget {
+  const _AtualizaAposSync({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_AtualizaAposSync> createState() => _AtualizaAposSyncState();
+}
+
+class _AtualizaAposSyncState extends State<_AtualizaAposSync> {
+  @override
+  void initState() {
+    super.initState();
+    Sync.ouvir(_quandoSync);
+  }
+
+  @override
+  void dispose() {
+    Sync.esquecer(_quandoSync);
+    super.dispose();
+  }
+
+  void _quandoSync(ResultadoSync r) {
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (!r.ok) {
+      messenger?.showSnackBar(
+        SnackBar(content: Text('Sync falhou: ${r.erro!.mensagem}')),
+      );
+    } else if (r.baixou > 0) {
+      messenger?.showSnackBar(
+        SnackBar(
+          content: Text('Chegaram ${r.baixou} alterações do outro aparelho.'),
+        ),
+      );
+    }
+    if (r.baixou <= 0) return;
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final nav = AppNavigator.telas.currentState;
+      if (nav == null) return;
+      String? nome;
+      nav.popUntil((route) {
+        nome = route.settings.name;
+        return true;
+      });
+      if (nome == null || nome!.isEmpty) return;
+      nav.pushReplacementNamed(nome!);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
