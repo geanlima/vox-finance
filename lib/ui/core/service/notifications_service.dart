@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
+
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:intl/intl.dart';
 
@@ -20,6 +22,13 @@ class NotificationService {
   static Future<void> init() async {
     if (_initialized) return;
 
+    // Web nao tem flutter_local_notifications: marca como inicializado
+    // para nao repetir a checagem e sai sem tocar no plugin.
+    if (kIsWeb) {
+      _initialized = true;
+      return;
+    }
+
     const androidSettings = AndroidInitializationSettings(
       '@mipmap/ic_launcher',
     );
@@ -33,6 +42,7 @@ class NotificationService {
   /// Android 13+ (API 33): pede permissão de notificação.
   static Future<bool?> requestAndroidPostNotificationsPermission() async {
     await init();
+    if (kIsWeb) return null;
     final android = _plugin.resolvePlatformSpecificImplementation<
         AndroidFlutterLocalNotificationsPlugin>();
     return android?.requestNotificationsPermission();
@@ -42,6 +52,7 @@ class NotificationService {
   /// Lembrete: mais de 24h sem enviar o banco à API (integração).
   static Future<void> showSyncBancoApiAtrasado() async {
     await init();
+    if (kIsWeb) return;
     const androidDetails = AndroidNotificationDetails(
       _defaultChannelId,
       'Notificações VoxFinance',
@@ -63,6 +74,7 @@ class NotificationService {
     int id = 0,
   }) async {
     await init();
+    if (kIsWeb) return;
     const androidDetails = AndroidNotificationDetails(
       _defaultChannelId,
       'Notificações VoxFinance',
@@ -80,6 +92,7 @@ class NotificationService {
 
   static Future<void> showBackupInProgress() async {
     await init();
+    if (kIsWeb) return;
     const androidDetails = AndroidNotificationDetails(
       _backupChannelId,
       'Backup automático na nuvem',
@@ -100,11 +113,13 @@ class NotificationService {
 
   static Future<void> cancelBackupProgress() async {
     await init();
+    if (kIsWeb) return;
     await _plugin.cancel(idBackupProgress);
   }
 
   static Future<void> showBackupSuccess() async {
     await init();
+    if (kIsWeb) return;
     await cancelBackupProgress();
     final hora = DateFormat.Hm().format(DateTime.now());
     const androidDetails = AndroidNotificationDetails(
@@ -144,6 +159,7 @@ class NotificationService {
 
   static Future<void> showBackupFailed(Object error) async {
     await init();
+    if (kIsWeb) return;
     await cancelBackupProgress();
     final rede = _pareceFalhaDeRede(error);
     final title = rede ? 'Backup pendente' : 'Backup falhou';
@@ -168,6 +184,7 @@ class NotificationService {
 
   static Future<void> showBackupPendingLogin() async {
     await init();
+    if (kIsWeb) return;
     const androidDetails = AndroidNotificationDetails(
       _backupChannelId,
       'Backup automático na nuvem',

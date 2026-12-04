@@ -10,6 +10,8 @@ import 'package:vox_finance/ui/data/models/bluminers_rentabilidade.dart';
 import 'package:vox_finance/ui/data/modules/investimentos/bluminers/bluminers_repository.dart';
 import 'package:vox_finance/ui/widgets/app_drawer.dart';
 import 'package:vox_finance/ui/core/layout/list_scroll_padding.dart';
+import 'package:vox_finance/ui/widgets/vox_empty_state.dart';
+import 'package:vox_finance/ui/core/theme/app_theme.dart';
 
 class BluminersPage extends StatefulWidget {
   final int idCarteira;
@@ -886,8 +888,6 @@ class _BluminersPageState extends State<BluminersPage> {
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
       child: Card(
-        elevation: 1,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         child: Padding(
           padding: const EdgeInsets.all(14),
           child: Column(
@@ -954,7 +954,7 @@ class _BluminersPageState extends State<BluminersPage> {
                   _metric(
                     'Rendimento no mês',
                     _money.format(somaRendimento),
-                    Colors.green,
+                    VoxCores.of(context).receita,
                   ),
                   _metric(
                     'Total lançado no mês',
@@ -1006,10 +1006,6 @@ class _BluminersPageState extends State<BluminersPage> {
       return Padding(
         padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
         child: Card(
-          elevation: 1,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
           child: Padding(
             padding: const EdgeInsets.all(14),
             child: Column(
@@ -1098,8 +1094,6 @@ class _BluminersPageState extends State<BluminersPage> {
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
       child: Card(
-        elevation: 1,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         child: Padding(
           padding: const EdgeInsets.all(14),
           child: Column(
@@ -1201,7 +1195,7 @@ class _BluminersPageState extends State<BluminersPage> {
       builder: (ctx) {
         final theme = Theme.of(ctx);
         final primary = theme.colorScheme.primary;
-        final danger = Colors.red.shade400;
+        final danger = Theme.of(context).colorScheme.error;
 
         return SafeArea(
           child: Padding(
@@ -1235,7 +1229,13 @@ class _BluminersPageState extends State<BluminersPage> {
                   child:
                       _rents.isEmpty
                           ? const Center(
-                            child: Text('Nenhum percentual diário cadastrado.'),
+                            child: VoxEmptyState(
+                              compacto: true,
+                              icone: Icons.percent,
+                              titulo: 'Nenhum percentual diário',
+                              descricao: 'Cadastre o rendimento do dia '
+                                  'para acompanhar a evolução.',
+                            ),
                           )
                           : ListView.builder(
       padding: EdgeInsets.only(bottom: listScrollBottomInset(context)),
@@ -1319,8 +1319,6 @@ class _BluminersPageState extends State<BluminersPage> {
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
       child: Card(
-        elevation: 2,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         child: Padding(
           padding: const EdgeInsets.all(14),
           child: Column(
@@ -1358,7 +1356,7 @@ class _BluminersPageState extends State<BluminersPage> {
                   _metric(
                     'Disponível para saque',
                     _money.format(_saldoDisponivel),
-                    Colors.green,
+                    Theme.of(context).colorScheme.onSurface,
                   ),
                   if (cfg != null)
                     _metric(
@@ -1422,7 +1420,11 @@ class _BluminersPageState extends State<BluminersPage> {
     required Color danger,
   }) {
     if (_movs.isEmpty) {
-      return const Center(child: Text('Nenhuma movimentação cadastrada.'));
+      return const VoxEmptyState(
+        icone: Icons.swap_vert,
+        titulo: 'Nenhuma movimentação',
+        descricao: 'Os aportes e resgates desta carteira aparecem aqui.',
+      );
     }
 
     final cs = theme.colorScheme;
@@ -1462,7 +1464,7 @@ class _BluminersPageState extends State<BluminersPage> {
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w800,
-                  color: Colors.green.shade700,
+                  color: VoxCores.of(context).receita,
                 ),
               ),
           ],
@@ -1523,7 +1525,7 @@ class _BluminersPageState extends State<BluminersPage> {
         BluminersMovimentoTipo.ajuste => Icons.tune,
       };
       final color = switch (m.tipo) {
-        BluminersMovimentoTipo.aporte => Colors.green,
+        BluminersMovimentoTipo.aporte => VoxCores.of(context).receita,
         BluminersMovimentoTipo.saque => danger,
         BluminersMovimentoTipo.rendimento => primary,
         BluminersMovimentoTipo.ajuste => cs.onSurface.withOpacity(0.8),
@@ -1676,7 +1678,7 @@ class _BluminersPageState extends State<BluminersPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final primary = theme.colorScheme.primary;
-    final danger = Colors.red.shade400;
+    final danger = Theme.of(context).colorScheme.error;
 
     return DefaultTabController(
       length: 2,

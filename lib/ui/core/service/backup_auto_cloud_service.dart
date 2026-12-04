@@ -37,6 +37,10 @@ class BackupAutoCloudService {
 
   /// Chame no `main()` uma vez.
   static Future<void> initialize() async {
+    // WorkManager nao tem implementacao web: o backup automatico fica
+    // indisponivel no navegador, mas o app segue bootando.
+    if (kIsWeb) return;
+
     _ensureTz();
     await Workmanager().initialize(
       callbackDispatcher,
@@ -124,7 +128,9 @@ class BackupAutoCloudService {
     final p = await SharedPreferences.getInstance();
     await p.setBool(_kEnabled, enabled);
     if (!enabled) {
-      await Workmanager().cancelByUniqueName(taskName);
+      if (!kIsWeb) {
+        await Workmanager().cancelByUniqueName(taskName);
+      }
     } else {
       final minutes = p.getInt(_kTimeMinutes) ?? (2 * 60);
       await _scheduleNextInternal(minutes: minutes);
@@ -146,6 +152,8 @@ class BackupAutoCloudService {
   }
 
   static Future<void> _scheduleNextInternal({required int minutes}) async {
+    if (kIsWeb) return;
+
     // cancela o agendamento anterior e cria o próximo
     await Workmanager().cancelByUniqueName(taskName);
 

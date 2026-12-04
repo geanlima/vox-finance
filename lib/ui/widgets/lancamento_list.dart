@@ -7,6 +7,8 @@ import 'package:flutter_slidable/flutter_slidable.dart';
 import 'package:vox_finance/ui/core/enum/forma_pagamento.dart';
 import 'package:vox_finance/ui/data/models/lancamento.dart';
 import 'package:vox_finance/ui/core/layout/list_scroll_padding.dart';
+import 'package:vox_finance/ui/core/theme/app_theme.dart';
+import 'package:vox_finance/ui/widgets/money_text.dart';
 
 class LancamentoList extends StatelessWidget {
   final List<Lancamento> lancamentos;
@@ -37,10 +39,14 @@ class LancamentoList extends StatelessWidget {
     }
 
     final theme = Theme.of(context);
+    final tt = theme.textTheme;
+    final vox = VoxCores.of(context);
     final primary = theme.colorScheme.primary;
     final secondary = theme.colorScheme.secondary;
-    final success = Colors.green.shade600;
-    final danger = Colors.red.shade400;
+    // Cores dos botões de ação do slidable (confirmar / excluir): aqui verde e
+    // vermelho são convenção de botão, não semântica de valor.
+    final success = vox.receita;
+    final danger = colors.error;
 
     return ListView.separated(
       padding: EdgeInsets.only(bottom: listScrollBottomInset(context)),
@@ -51,18 +57,21 @@ class LancamentoList extends StatelessWidget {
         final isFatura = lanc.pagamentoFatura;
 
         final statusTexto = lanc.pago ? 'Pago' : 'Pendente';
-        final statusCor = lanc.pago ? Colors.green : Colors.orange;
+        // O status é texto de apoio, não alarme: "pendente dentro do prazo"
+        // não é vermelho nem laranja. Antes esta cor pintava até o título do
+        // lançamento de `Colors.orange` puro.
+        final statusCor = colors.onSurfaceVariant;
 
         final bool ehParcelado = lanc.exibirRotuloParcelaNaLista;
 
         // 🔹 tipo (entrada x saída)
         final bool ehReceita = lanc.tipoMovimento == TipoMovimento.receita;
 
-        // 🔹 cor do valor (apenas receita x despesa; fatura continua vermelha)
-        final Color valorColor =
-            isFatura
-                ? Colors.red.shade700
-                : (ehReceita ? Colors.green.shade600 : colors.onSurface);
+        // Só receita tem cor. Despesa e pagamento de fatura são neutros: o
+        // vermelho do app ficou reservado para atraso, e uma fatura dentro do
+        // prazo não é atraso nenhum.
+        final sentidoValor =
+            ehReceita ? SentidoValor.receita : SentidoValor.neutro;
 
         return Slidable(
           key: ValueKey(lanc.id ?? '${lanc.descricao}-$index'),
@@ -118,11 +127,10 @@ class LancamentoList extends StatelessWidget {
           ),
 
           child: Card(
-            // 👉 agora SEM fundo colorido, igual os outros cards
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-            elevation: 1.5,
+            // Sem estilo local: borda, raio e elevação vêm do `cardTheme`.
+            // Era aqui que os lançamentos ganhavam sombra e raio 12 enquanto a
+            // Home usava card chapado com borda e raio 16 — as duas telas que
+            // mais se alternam, sem se parecer.
             child: InkWell(
               borderRadius: BorderRadius.circular(12),
               onTap:
@@ -148,22 +156,15 @@ class LancamentoList extends StatelessWidget {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(
-                                    currency.format(lanc.valor),
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 18,
-                                      color: valorColor,
-                                    ),
+                                  MoneyText(
+                                    lanc.valor,
+                                    sentido: sentidoValor,
+                                    style: tt.titleLarge,
                                   ),
                                   const SizedBox(height: 4),
                                   Text(
                                     '${lanc.descricao} (Pagamento de fatura)',
-                                    style: TextStyle(
-                                      fontSize: 14,
-                                      color: Colors.orange.shade700,
-                                      fontWeight: FontWeight.w500,
-                                    ),
+                                    style: tt.bodyMedium,
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
@@ -177,10 +178,10 @@ class LancamentoList extends StatelessWidget {
                                   const SizedBox(height: 2),
                                   Text(
                                     dateHoraFormat.format(lanc.dataHora),
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      color: Colors.black45,
-                                    ),
+                                    // Preto fixo some no tema escuro: era
+                                    // esta data que ficava ilegivel.
+                                    style: tt.bodySmall
+                                        ?.copyWith(color: colors.onSurfaceVariant),
                                   ),
                                 ],
                               ),
@@ -204,13 +205,12 @@ class LancamentoList extends StatelessWidget {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   if (lanc.descricao.isNotEmpty) ...[
+                                    // A descrição é o nome da coisa, não um
+                                    // status: cor neutra. Era `orange.shade700`
+                                    // e deixava a linha inteira laranja.
                                     Text(
                                       lanc.descricao,
-                                      style: TextStyle(
-                                        fontSize: 14,
-                                        color: Colors.orange.shade700,
-                                        fontWeight: FontWeight.w500,
-                                      ),
+                                      style: tt.bodyMedium,
                                     ),
                                     const SizedBox(height: 4),
                                   ],
@@ -222,21 +222,20 @@ class LancamentoList extends StatelessWidget {
                                       vertical: 2,
                                     ),
                                     decoration: BoxDecoration(
-                                      color:
-                                          ehReceita
-                                              ? Colors.green.withOpacity(0.12)
-                                              : Colors.red.withOpacity(0.08),
+                                      // Despesa deixa de ser vermelha aqui
+                                      // também: o chip diz o tipo, e tipo não
+                                      // é gravidade.
+                                      color: ehReceita
+                                          ? vox.receitaContainer
+                                          : colors.surfaceContainerHighest,
                                       borderRadius: BorderRadius.circular(999),
                                     ),
                                     child: Text(
                                       ehReceita ? 'Receita' : 'Despesa',
-                                      style: TextStyle(
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w600,
-                                        color:
-                                            ehReceita
-                                                ? Colors.green.shade700
-                                                : Colors.red.shade700,
+                                      style: tt.labelMedium?.copyWith(
+                                        color: ehReceita
+                                            ? vox.onReceitaContainer
+                                            : colors.onSurfaceVariant,
                                       ),
                                     ),
                                   ),
@@ -254,19 +253,17 @@ class LancamentoList extends StatelessWidget {
                                     const SizedBox(height: 2),
                                     Text(
                                       'Parcela ${lanc.parcelaNumero}/${lanc.parcelaTotal}',
-                                      style: const TextStyle(
-                                        fontSize: 13,
-                                        color: Colors.black54,
-                                      ),
+                                      style: tt.bodySmall
+                                          ?.copyWith(color: colors.onSurfaceVariant),
                                     ),
                                   ],
                                   const SizedBox(height: 2),
                                   Text(
                                     dateHoraFormat.format(lanc.dataHora),
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      color: Colors.black45,
-                                    ),
+                                    // Preto fixo some no tema escuro: era
+                                    // esta data que ficava ilegivel.
+                                    style: tt.bodySmall
+                                        ?.copyWith(color: colors.onSurfaceVariant),
                                   ),
                                 ],
                               ),
@@ -275,14 +272,10 @@ class LancamentoList extends StatelessWidget {
                             const SizedBox(width: 8),
 
                             // 🔹 valor (verde se receita, normal se despesa)
-                            Text(
-                              currency.format(lanc.valor),
+                            MoneyText(
+                              lanc.valor,
+                              sentido: sentidoValor,
                               textAlign: TextAlign.right,
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                                color: valorColor,
-                              ),
                             ),
                           ],
                         ),

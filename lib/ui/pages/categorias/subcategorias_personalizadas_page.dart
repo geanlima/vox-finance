@@ -6,6 +6,7 @@ import 'package:vox_finance/ui/data/models/subcategoria_personalizada.dart';
 import 'package:vox_finance/ui/data/modules/categorias/categoria_personalizada_repository.dart';
 import 'package:vox_finance/ui/data/modules/categorias/subcategoria_personalizada_repository.dart';
 import 'package:vox_finance/ui/core/layout/list_scroll_padding.dart';
+import 'package:vox_finance/ui/core/utils/plural.dart';
 
 class SubcategoriasPersonalizadasPage extends StatefulWidget {
   const SubcategoriasPersonalizadasPage({super.key});
@@ -75,6 +76,7 @@ class _SubcategoriasPersonalizadasPageState
     }
 
     await showModalBottomSheet<void>(
+      showDragHandle: true,
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
@@ -261,7 +263,7 @@ class _SubcategoriasPersonalizadasPageState
                   child: Text(
                     'Nenhuma subcategoria cadastrada.',
                     style: tema.textTheme.bodyMedium?.copyWith(
-                      color: Colors.grey[700],
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                   ),
                 )
@@ -277,7 +279,7 @@ class _SubcategoriasPersonalizadasPageState
                       margin: const EdgeInsets.only(bottom: 10),
                       child: ExpansionTile(
                         title: Text(cat?.nome ?? 'Categoria id $catId'),
-                        subtitle: Text('${subs.length} subcategoria(s)'),
+                        subtitle: Text(contar(subs.length, 'subcategoria', 'subcategorias')),
                         children: subs.map((s) {
                           return ListTile(
                             title: Text(s.nome),

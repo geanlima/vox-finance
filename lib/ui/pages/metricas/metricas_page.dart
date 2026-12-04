@@ -14,6 +14,7 @@ import 'package:vox_finance/ui/data/modules/categorias/subcategoria_personalizad
 import 'package:vox_finance/ui/data/modules/metricas/metrica_limite_repository.dart';
 import 'package:vox_finance/ui/core/layout/list_scroll_padding.dart';
 import 'package:vox_finance/ui/pages/metricas/metricas_analises_page.dart';
+import 'package:vox_finance/ui/widgets/vox_empty_state.dart';
 
 class MetricasPage extends StatefulWidget {
   const MetricasPage({super.key});
@@ -262,7 +263,6 @@ class _MetricasPageState extends State<MetricasPage> {
                 const SizedBox(height: 10),
                 Card(
                   color: cs.surfaceContainerHighest.withValues(alpha: 0.6),
-                  elevation: 0,
                   child: Padding(
                     padding: const EdgeInsets.all(14),
                     child: Column(
@@ -423,6 +423,7 @@ class _MetricasPageState extends State<MetricasPage> {
     );
 
     await showModalBottomSheet<void>(
+      showDragHandle: true,
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
@@ -1035,8 +1036,17 @@ class _MetricasPageState extends State<MetricasPage> {
                     Expanded(
                       child:
                           _metricas.isEmpty
-                              ? const Center(
-                                child: Text('Nenhuma métrica cadastrada.'),
+                              ? Center(
+                                child: VoxEmptyState(
+                                  icone: Icons.savings_outlined,
+                                  titulo: 'Nenhum limite definido',
+                                  descricao:
+                                      'Defina um teto de gasto por categoria '
+                                      'ou forma de pagamento e o app avisa '
+                                      'quando você chegar perto.',
+                                  rotuloAcao: 'Criar o primeiro limite',
+                                  onAcao: _abrirForm,
+                                ),
                               )
                               : ListView.separated(
       padding: EdgeInsets.only(bottom: listScrollBottomInset(context)),
@@ -1070,7 +1080,7 @@ class _MetricasPageState extends State<MetricasPage> {
 
                                       final theme = Theme.of(context);
                                       final primary = theme.colorScheme.primary;
-                                      final danger = Colors.red.shade400;
+                                      final danger = Theme.of(context).colorScheme.error;
 
                                       return Slidable(
                                         key: ValueKey(m.id ?? idx),
@@ -1135,7 +1145,7 @@ class _MetricasPageState extends State<MetricasPage> {
                                                             ? theme
                                                                 .colorScheme
                                                                 .error
-                                                            : Colors.grey[700],
+                                                            : Theme.of(context).colorScheme.onSurfaceVariant,
                                                   ),
                                                 ),
                                               ],

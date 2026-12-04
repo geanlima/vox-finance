@@ -3,6 +3,7 @@
 import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import 'package:vox_finance/ui/core/service/session_service.dart';
@@ -10,6 +11,7 @@ import 'package:vox_finance/ui/pages/auth/login_unificado_page.dart';
 import 'package:vox_finance/main_v1.dart' show VoxFinanceApp;
 
 import 'package:vox_finance/ui/core/service/app_version_service.dart';
+import 'package:vox_finance/ui/widgets/vox_loading.dart';
 
 /// Ponto único de entrada após login: sempre a app V1 (`lib/ui`, `main_v1.dart`).
 class AppGatePage extends StatefulWidget {
@@ -22,6 +24,14 @@ class AppGatePage extends StatefulWidget {
 class _AppGatePageState extends State<AppGatePage> {
   bool _loading = true;
   bool _isLogged = false;
+
+  /// No navegador a sessão do Firebase responde na hora. Os 12s eram para o
+  /// Android, e na web deixavam a tela "Restaurando sua sessão" parada.
+  Duration get _authWait =>
+      kIsWeb ? const Duration(seconds: 2) : const Duration(seconds: 12);
+
+  Duration get _authGrace =>
+      kIsWeb ? const Duration(milliseconds: 400) : const Duration(seconds: 2);
 
   Future<User?> _getFirebaseUserWithWarmup({
     // No cold start, o primeiro evento de authStateChanges pode ser null antes
@@ -85,7 +95,10 @@ class _AppGatePageState extends State<AppGatePage> {
     // Login Firebase: aguarda restauração da sessão (pode demorar no cold start).
     // Não depende apenas da flag em prefs, porque o Firebase precisa restaurar o usuário.
     if (logged && loginType == 'firebase') {
-      final fbUser = await _getFirebaseUserWithWarmup();
+      final fbUser = await _getFirebaseUserWithWarmup(
+        streamTimeout: _authWait,
+        graceAfterNullEvent: _authGrace,
+      );
       if (fbUser != null) {
         await SessionService.instance.saveLogin(
           loginType: 'firebase',
@@ -98,7 +111,10 @@ class _AppGatePageState extends State<AppGatePage> {
     }
 
     // Caso padrão: tenta firebase também (ex.: migração/primeiro uso).
-    final fbUser = await _getFirebaseUserWithWarmup();
+    final fbUser = await _getFirebaseUserWithWarmup(
+      streamTimeout: _authWait,
+      graceAfterNullEvent: _authGrace,
+    );
     if (fbUser != null) {
       await SessionService.instance.saveLogin(
         loginType: 'firebase',
@@ -117,7 +133,9 @@ class _AppGatePageState extends State<AppGatePage> {
   @override
   Widget build(BuildContext context) {
     if (_loading) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      // Esta espera chega a 14s num cold start (12 de timeout do Firebase + 2
+      // de carência), e era um spinner mudo.
+      return const VoxLoading(mensagem: 'Restaurando sua sessão...');
     }
 
     if (!_isLogged) {

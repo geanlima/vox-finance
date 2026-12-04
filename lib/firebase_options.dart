@@ -41,20 +41,21 @@ class DefaultFirebaseOptions {
   }
 
   static const FirebaseOptions web = FirebaseOptions(
-    apiKey: 'AIzaSyAnUmd9ppYRgWMU6NOF91nRcxi4gNIj070',
-    appId: '1:80736264506:web:1c31407f1b4134e6943003',
-    messagingSenderId: '80736264506',
-    projectId: 'vox-finance',
-    authDomain: 'vox-finance.firebaseapp.com',
-    storageBucket: 'vox-finance.firebasestorage.app',
+    apiKey: 'AIzaSyAkrxiyakZGkuRHqVK9x6XZZkk498dj5k8',
+    appId: '1:202142787204:web:ac9a6c62377dad573984d1',
+    messagingSenderId: '202142787204',
+    projectId: 'aplicativo-vox-finance',
+    authDomain: 'aplicativo-vox-finance.firebaseapp.com',
+    storageBucket: 'aplicativo-vox-finance.firebasestorage.app',
+    measurementId: 'G-ELDY70GBEQ',
   );
 
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'AIzaSyDDZZNnxxwb3ltHVItlVqBOp4vUA3yU9RQ',
-    appId: '1:80736264506:android:ba5deccbf182dbe0943003',
-    messagingSenderId: '80736264506',
-    projectId: 'vox-finance',
-    storageBucket: 'vox-finance.firebasestorage.app',
+    apiKey: 'AIzaSyD7rykIZQYHpUs3aw-l-PHNuVRTgoi7_7o',
+    appId: '1:202142787204:android:81ca940e861c0e9e3984d1',
+    messagingSenderId: '202142787204',
+    projectId: 'aplicativo-vox-finance',
+    storageBucket: 'aplicativo-vox-finance.firebasestorage.app',
   );
 
   static const FirebaseOptions ios = FirebaseOptions(

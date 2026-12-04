@@ -7,6 +7,8 @@ import 'package:vox_finance/ui/data/models/metrica_limite.dart';
 import 'package:vox_finance/ui/data/modules/metricas/metrica_limite_repository.dart';
 import 'package:vox_finance/ui/widgets/app_drawer.dart';
 import 'package:vox_finance/ui/core/layout/list_scroll_padding.dart';
+import 'package:vox_finance/ui/widgets/vox_empty_state.dart';
+import 'package:vox_finance/ui/core/theme/app_theme.dart';
 
 enum _VisaoAnalise { ano, mes, semana }
 
@@ -342,7 +344,6 @@ class _MetricasAnalisesPageState extends State<MetricasAnalisesPage> {
     final cs = Theme.of(context).colorScheme;
 
     return Card(
-      elevation: 0,
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(
@@ -604,11 +605,10 @@ class _MetricasAnalisesPageState extends State<MetricasAnalisesPage> {
     if (pct >= m.alertaPct2) {
       cor = cs.error;
     } else if (pct >= m.alertaPct1) {
-      cor = Colors.orange.shade800;
+      cor = VoxCores.of(context).atencao;
     }
 
     return Card(
-      elevation: 0,
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(
@@ -642,7 +642,7 @@ class _MetricasAnalisesPageState extends State<MetricasAnalisesPage> {
                   ? 'Restante: ${_money.format(diff)}'
                   : 'Estouro: ${_money.format(-diff)}',
               style: TextStyle(
-                color: diff >= 0 ? Colors.green.shade700 : cs.error,
+                color: diff >= 0 ? cs.onSurface : cs.error,
                 fontWeight: FontWeight.w800,
               ),
             ),
@@ -677,10 +677,15 @@ class _MetricasAnalisesPageState extends State<MetricasAnalisesPage> {
   Widget _buildGrafico(BuildContext context) {
     if (_serie.isEmpty) {
       return const Card(
-        elevation: 0,
         child: Padding(
           padding: EdgeInsets.all(20),
-          child: Center(child: Text('Sem dados para exibir.')),
+          child: VoxEmptyState(
+            compacto: true,
+            icone: Icons.insights_outlined,
+            titulo: 'Sem dados para analisar',
+            descricao: 'As análises aparecem quando houver gasto '
+                'registrado no período.',
+          ),
         ),
       );
     }
@@ -700,7 +705,6 @@ class _MetricasAnalisesPageState extends State<MetricasAnalisesPage> {
         spotsMeta.add(FlSpot(i.toDouble() + 1, _serie[i].meta));
       }
       return Card(
-        elevation: 0,
         child: Padding(
           padding: const EdgeInsets.all(12),
           child: SizedBox(
@@ -826,7 +830,6 @@ class _MetricasAnalisesPageState extends State<MetricasAnalisesPage> {
     }
 
     return Card(
-      elevation: 0,
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(
@@ -952,7 +955,6 @@ class _MetricasAnalisesPageState extends State<MetricasAnalisesPage> {
     if (m == null || _serie.isEmpty) return const SizedBox.shrink();
 
     return Card(
-      elevation: 0,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
         child: Column(

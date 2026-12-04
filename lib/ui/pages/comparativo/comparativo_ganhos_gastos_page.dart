@@ -5,6 +5,7 @@ import 'package:vox_finance/ui/data/models/fonte_renda.dart';
 import 'package:vox_finance/ui/data/modules/lancamentos/lancamento_repository.dart';
 import 'package:vox_finance/ui/data/modules/renda/renda_repository.dart';
 import 'package:vox_finance/ui/widgets/app_drawer.dart';
+import 'package:vox_finance/ui/widgets/vox_empty_state.dart';
 
 class _ResumoMes {
   final int ano;
@@ -386,8 +387,6 @@ class _ComparativoGanhosGastosPageState
     required VoidCallback onTap,
   }) {
     return Card(
-      elevation: 0.5,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
         onTap: onTap,
@@ -667,10 +666,6 @@ class _ComparativoGanhosGastosPageState
                     const SizedBox(height: 12),
 
                     Card(
-                      elevation: 0.5,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
                       child: Theme(
                         data: tema.copyWith(dividerColor: Colors.transparent),
                         child: ExpansionTile(
@@ -744,17 +739,19 @@ class _ComparativoGanhosGastosPageState
                     const SizedBox(height: 12),
 
                     Card(
-                      elevation: 0.5,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
                       child: Padding(
                         padding: const EdgeInsets.all(12),
                         child: SizedBox(
                           height: chartHeight,
                           child: _itens.isEmpty
                               ? const Center(
-                                  child: Text('Sem dados para o período.'),
+                                  child: VoxEmptyState(
+                                    compacto: true,
+                                    icone: Icons.bar_chart_outlined,
+                                    titulo: 'Sem dados no período',
+                                    descricao: 'Escolha outro intervalo '
+                                        'para comparar.',
+                                  ),
                                 )
                               : BarChart(_buildBarData()),
                         ),
@@ -771,10 +768,6 @@ class _ComparativoGanhosGastosPageState
                     const SizedBox(height: 8),
 
                     Card(
-                      elevation: 0.5,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 12,

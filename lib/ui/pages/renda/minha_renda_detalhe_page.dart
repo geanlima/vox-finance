@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import 'package:vox_finance/ui/data/models/lancamento.dart';
 import 'package:vox_finance/ui/data/modules/lancamentos/lancamento_repository.dart';
 import 'package:vox_finance/ui/core/layout/list_scroll_padding.dart';
+import 'package:vox_finance/ui/widgets/vox_empty_state.dart';
 
 class MinhaRendaMensalDetalhePage extends StatefulWidget {
   final int ano;
@@ -65,7 +66,12 @@ class _MinhaRendaMensalDetalhePageState
 
           if (itens.isEmpty) {
             return const Center(
-              child: Text('Sem receitas registradas neste mês.'),
+              child: VoxEmptyState(
+                compacto: true,
+                icone: Icons.trending_up,
+                titulo: 'Sem receitas neste mês',
+                descricao: 'Nada entrou no mês escolhido.',
+              ),
             );
           }
 
@@ -77,9 +83,6 @@ class _MinhaRendaMensalDetalhePageState
               final lanc = itens[index];
 
               return Card(
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
                 child: ListTile(
                   leading: Text(
                     dateFormat.format(lanc.dataHora),

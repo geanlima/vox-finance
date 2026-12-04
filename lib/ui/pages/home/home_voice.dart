@@ -73,7 +73,7 @@ Future<String?> mostrarBottomSheetVoz({
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(8),
-                    color: Colors.grey,
+                    color: Theme.of(context).colorScheme.surfaceContainerHighest,
                   ),
                   child: Align(
                     alignment: Alignment.centerLeft,

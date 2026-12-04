@@ -156,7 +156,6 @@ class _FaturaCartaoDetalhePageState extends State<FaturaCartaoDetalhePage> {
                                 final linhaGrupo = l.linhaResumoParcelaCurta;
 
                                 return Card(
-                                  elevation: 1,
                                   child: Padding(
                                     padding: const EdgeInsets.symmetric(
                                       horizontal: 14,

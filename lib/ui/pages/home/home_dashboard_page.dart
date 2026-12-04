@@ -24,13 +24,20 @@ import 'package:vox_finance/ui/data/models/subcategoria_personalizada.dart';
 import 'package:vox_finance/ui/data/modules/categorias/categoria_personalizada_repository.dart';
 import 'package:vox_finance/ui/data/modules/categorias/subcategoria_personalizada_repository.dart';
 import 'package:vox_finance/ui/data/modules/metricas/metrica_limite_repository.dart';
+import 'package:vox_finance/ui/pages/home/home_blocos.dart';
+import 'package:vox_finance/ui/pages/home/home_config_page.dart';
 import 'package:vox_finance/ui/pages/home/home_voice.dart';
 import 'package:vox_finance/ui/data/database/database_initializer.dart';
 import 'package:vox_finance/ui/pages/metricas/metricas_page.dart';
 import 'package:vox_finance/ui/pages/metricas/metricas_analises_page.dart';
 import 'package:vox_finance/ui/widgets/app_drawer.dart';
 import 'package:vox_finance/ui/core/layout/list_scroll_padding.dart';
+import 'package:vox_finance/ui/core/utils/plural.dart';
+import 'package:vox_finance/ui/widgets/money_text.dart';
+import 'package:vox_finance/ui/widgets/vox_empty_state.dart';
 import 'package:vox_finance/v2/presentation/pages/ia_chat/ia_chat_page.dart';
+import 'package:vox_finance/ui/core/layout/rolagem_esconde_fab.dart';
+import 'package:vox_finance/ui/core/theme/app_theme.dart';
 
 class _FaturaCartaoHomeItem {
   final int idCartao;
@@ -148,6 +155,12 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
   /// Compras parceladas cuja última parcela vence no mês atual e ainda há pendência.
   int _qtdComprasFinalizandoMes = 0;
 
+  /// Quais blocos o usuário escolheu ver. Começa com todos para que o primeiro
+  /// frame (antes de o disco responder) não esconda nada de ninguém.
+  Set<BlocoHome> _blocos = BlocoHome.values.toSet();
+
+  bool _mostrar(BlocoHome bloco) => _blocos.contains(bloco);
+
   @override
   void initState() {
     super.initState();
@@ -177,6 +190,10 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
     });
 
     try {
+      // As preferências entram aqui, e não só no initState, para que voltar da
+      // tela de personalização e dar refresh sigam o mesmo caminho.
+      final blocos = await PreferenciasHome.carregar();
+
       // 🧾 CDI: processa uma vez ao dia ao entrar no app (se faltar lançar, cria).
       await _processarCdiUmaVezPorDia();
 
@@ -230,60 +247,70 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
 
       // Compras que “encerram” no mês corrente: última parcela do grupo vence neste mês/ano
       // e ainda existe parcela pendente (exclui FATURA_*).
+      // Este bloco varre TODAS as contas a pagar, não só as pendentes. É a
+      // parte mais cara da Home, então só roda se o card estiver visível.
       int qtdFinalizandoMes = 0;
-      final todasContas = await _contaRepo.getTodas();
-      final parceladasPorGrupo = <String, List<ContaPagar>>{};
-      for (final c in todasContas) {
-        if ((c.parcelaTotal ?? 0) <= 1) continue;
-        if (c.grupoParcelas.startsWith('FATURA_')) continue;
-        parceladasPorGrupo.putIfAbsent(c.grupoParcelas, () => []).add(c);
-      }
-      for (final itens in parceladasPorGrupo.values) {
-        if (itens.isEmpty) continue;
-        final ultimoVenc = itens
-            .map((e) => e.dataVencimento)
-            .reduce((a, b) => a.isAfter(b) ? a : b);
-        final temPendente = itens.any((e) => !e.pago);
-        if (ultimoVenc.year == agora.year &&
-            ultimoVenc.month == agora.month &&
-            temPendente) {
-          qtdFinalizandoMes++;
+      if (blocos.contains(BlocoHome.comprasFinalizando)) {
+        final todasContas = await _contaRepo.getTodas();
+        final parceladasPorGrupo = <String, List<ContaPagar>>{};
+        for (final c in todasContas) {
+          if ((c.parcelaTotal ?? 0) <= 1) continue;
+          if (c.grupoParcelas.startsWith('FATURA_')) continue;
+          parceladasPorGrupo.putIfAbsent(c.grupoParcelas, () => []).add(c);
+        }
+        for (final itens in parceladasPorGrupo.values) {
+          if (itens.isEmpty) continue;
+          final ultimoVenc = itens
+              .map((e) => e.dataVencimento)
+              .reduce((a, b) => a.isAfter(b) ? a : b);
+          final temPendente = itens.any((e) => !e.pago);
+          if (ultimoVenc.year == agora.year &&
+              ultimoVenc.month == agora.month &&
+              temPendente) {
+            qtdFinalizandoMes++;
+          }
         }
       }
 
       // Base: último mês com lançamento de pagamento de fatura (pagamento_fatura = 1)
       String? baseUltimaFatura;
       final db = await DatabaseInitializer.initialize();
-      final rows = await db.query(
-        'lancamentos',
-        columns: ['data_hora'],
-        where: 'pagamento_fatura = 1',
-        orderBy: 'data_hora DESC',
-        limit: 1,
-      );
-      if (rows.isNotEmpty) {
-        final ms = rows.first['data_hora'];
-        if (ms is int) {
-          baseUltimaFatura =
-              DateFormat('MM/yyyy').format(DateTime.fromMillisecondsSinceEpoch(ms));
+      if (blocos.contains(BlocoHome.parcelamentos)) {
+        final rows = await db.query(
+          'lancamentos',
+          columns: ['data_hora'],
+          where: 'pagamento_fatura = 1',
+          orderBy: 'data_hora DESC',
+          limit: 1,
+        );
+        if (rows.isNotEmpty) {
+          final ms = rows.first['data_hora'];
+          if (ms is int) {
+            baseUltimaFatura = DateFormat(
+              'MM/yyyy',
+            ).format(DateTime.fromMillisecondsSinceEpoch(ms));
+          }
         }
       }
 
       // ✅ Faturas de cartão: próxima fatura por cartão (vencimento >= hoje)
-      final cartoes = await _cartaoRepo.getCartoesCredito();
-      final cartoesValidos =
-          cartoes
+      final inicioHojeMs = inicioHoje.millisecondsSinceEpoch;
+      final faturasCartao = <_FaturaCartaoHomeItem>[];
+      // Uma query por cartão: com o card escondido, nem a lista de cartões
+      // precisa ser lida.
+      final cartoesValidos = blocos.contains(BlocoHome.faturasCartao)
+          ? (await _cartaoRepo.getCartoesCredito())
               .where((c) => c.id != null)
               .where(
                 (c) =>
-                    (c.tipo == TipoCartao.credito || c.tipo == TipoCartao.ambos) &&
+                    (c.tipo == TipoCartao.credito ||
+                        c.tipo == TipoCartao.ambos) &&
                     c.controlaFatura &&
                     c.diaVencimento != null &&
                     c.diaFechamento != null,
               )
-              .toList();
-      final inicioHojeMs = inicioHoje.millisecondsSinceEpoch;
-      final faturasCartao = <_FaturaCartaoHomeItem>[];
+              .toList()
+          : const <CartaoCredito>[];
       for (final c in cartoesValidos) {
         final idCartao = c.id!;
         final fatRows = await db.query(
@@ -310,13 +337,15 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
       }
       faturasCartao.sort((a, b) => a.vencimento.compareTo(b.vencimento));
 
-      final lembretesHoje = await _lembreteRepo.pendentesNoIntervalo(
-        inicioHoje,
-        fimHoje,
-      );
-      final lembretesAtrasados = await _lembreteRepo.pendentesAte(
-        inicioHoje.subtract(const Duration(milliseconds: 1)),
-      );
+      final mostraLembretes = blocos.contains(BlocoHome.lembretes);
+      final lembretesHoje = mostraLembretes
+          ? await _lembreteRepo.pendentesNoIntervalo(inicioHoje, fimHoje)
+          : const <Lembrete>[];
+      final lembretesAtrasados = mostraLembretes
+          ? await _lembreteRepo.pendentesAte(
+              inicioHoje.subtract(const Duration(milliseconds: 1)),
+            )
+          : const <Lembrete>[];
 
       // ✅ Alertas de métricas (Home + notificação Android)
       String? msg;
@@ -325,52 +354,57 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
         onHomeMessage: (m) => msg ??= m,
       );
 
+      // Calcula o consumo de cada métrica ativa, uma a uma, e ainda lê as
+      // subcategorias de cada categoria. Caro: só roda com o card visível.
       var orcamentoLinhas = const <_OrcamentoMesLinha>[];
-      try {
-        final mensais = await _metricaRepo.listarPorPeriodo(
-          periodoTipo: 'mensal',
-          ano: agora.year,
-          mes: agora.month,
-          semana: null,
-        );
-        final ativos =
-            mensais.where((m) => m.ativo && m.id != null).toList();
-        if (ativos.isNotEmpty) {
-          final catRepo = CategoriaPersonalizadaRepository();
-          final subRepo = SubcategoriaPersonalizadaRepository();
-          final cats = await catRepo.listarTodas();
-          final cartoes = await _cartaoRepo.getCartoesCredito();
-          final subsByCat = <int, List<SubcategoriaPersonalizada>>{};
-          for (final c in cats) {
-            if (c.id == null) continue;
-            subsByCat[c.id!] = await subRepo.listarPorCategoria(c.id!);
-          }
-          final linhas = <_OrcamentoMesLinha>[];
-          for (final m in ativos) {
-            final consumo = await _metricaRepo.calcularConsumo(
-              metrica: m,
-              referenciaPeriodo: agora,
-            );
-            final titulo = _tituloMetricaDashboard(m, cats, subsByCat, cartoes);
-            linhas.add(
-              _OrcamentoMesLinha(
-                metrica: m,
-                titulo: titulo,
-                consumo: consumo,
-              ),
-            );
-          }
-          linhas.sort(
-            (a, b) => b.consumo.percentual.compareTo(a.consumo.percentual),
+      if (blocos.contains(BlocoHome.orcamento)) {
+        try {
+          final mensais = await _metricaRepo.listarPorPeriodo(
+            periodoTipo: 'mensal',
+            ano: agora.year,
+            mes: agora.month,
+            semana: null,
           );
-          orcamentoLinhas = linhas;
+          final ativos =
+              mensais.where((m) => m.ativo && m.id != null).toList();
+          if (ativos.isNotEmpty) {
+            final catRepo = CategoriaPersonalizadaRepository();
+            final subRepo = SubcategoriaPersonalizadaRepository();
+            final cats = await catRepo.listarTodas();
+            final cartoes = await _cartaoRepo.getCartoesCredito();
+            final subsByCat = <int, List<SubcategoriaPersonalizada>>{};
+            for (final c in cats) {
+              if (c.id == null) continue;
+              subsByCat[c.id!] = await subRepo.listarPorCategoria(c.id!);
+            }
+            final linhas = <_OrcamentoMesLinha>[];
+            for (final m in ativos) {
+              final consumo = await _metricaRepo.calcularConsumo(
+                metrica: m,
+                referenciaPeriodo: agora,
+              );
+              final titulo = _tituloMetricaDashboard(m, cats, subsByCat, cartoes);
+              linhas.add(
+                _OrcamentoMesLinha(
+                  metrica: m,
+                  titulo: titulo,
+                  consumo: consumo,
+                ),
+              );
+            }
+            linhas.sort(
+              (a, b) => b.consumo.percentual.compareTo(a.consumo.percentual),
+            );
+            orcamentoLinhas = linhas;
+          }
+        } catch (_) {
+          orcamentoLinhas = const [];
         }
-      } catch (_) {
-        orcamentoLinhas = const [];
       }
 
       if (!mounted) return;
       setState(() {
+        _blocos = blocos;
         _vencimentosHoje = deHoje;
         _vencidos = vencidos;
         _parcelamentosAte = parcelamentosAte;
@@ -462,6 +496,7 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
 
   Widget _faturasCartaoCard(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
     if (_faturasCartao.isEmpty) {
       return _actionCard(
         context: context,
@@ -471,23 +506,17 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
         onTap: () => _goMain('/lancamentos'),
         ctaText: 'Ver',
         onCta: () => _goMain('/lancamentos'),
-        accent: cs.primary,
+        accent: Theme.of(context).colorScheme.primary,
       );
     }
 
     final prox = _faturasCartao.first;
     final qtd = _faturasCartao.length;
     final venc = DateFormat('dd/MM/yyyy').format(prox.vencimento);
-    final sub = '$qtd cartão(ões) · próxima em $venc';
+    final sub = '${contar(qtd, 'cartão', 'cartões')} · próxima em $venc';
 
     return Card(
-      margin: EdgeInsets.zero,
-      elevation: 0,
-      color: cs.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: cs.outlineVariant.withOpacity(0.55)),
-      ),
+      // Estilo (borda, raio, elevação, margem) vem do `cardTheme`.
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
         onTap: () => _goMainArgs('/lancamentos', prox.vencimento),
@@ -544,8 +573,17 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
               const SizedBox(height: 10),
               ..._faturasCartao.map((f) {
                 final v = DateFormat('dd/MM').format(f.vencimento);
-                final cor = f.pago ? Colors.green.shade700 : cs.error;
                 final status = f.pago ? 'Paga' : 'Em aberto';
+                // Só atraso é vermelho. Uma fatura em aberto dentro do prazo
+                // é um número como outro qualquer — e `R$ 0,00` em vermelho,
+                // que era o que aparecia em 3 das 5 linhas, é o oposto de um
+                // alarme.
+                final atrasada = !f.pago &&
+                    f.vencimento.isBefore(DateTime(
+                      DateTime.now().year,
+                      DateTime.now().month,
+                      DateTime.now().day,
+                    ));
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 10),
                   child: InkWell(
@@ -561,46 +599,27 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
                                 f.cartaoLabel,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w800,
-                                  color: cs.onSurface.withOpacity(0.92),
-                                ),
+                                style: tt.bodyMedium,
                               ),
-                              const SizedBox(height: 2),
                               Text(
                                 'Venc. $v · $status',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: cs.onSurfaceVariant,
-                                  fontWeight: FontWeight.w600,
-                                  fontSize: 12.5,
-                                ),
+                                style: tt.bodySmall
+                                    ?.copyWith(color: cs.onSurfaceVariant),
                               ),
                             ],
                           ),
                         ),
                         const SizedBox(width: 10),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            Text(
-                              _currency.format(f.valor),
-                              style: TextStyle(
-                                fontWeight: FontWeight.w900,
-                                color: cor,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              f.pago ? 'OK' : 'Pendente',
-                              style: TextStyle(
-                                color: cs.onSurfaceVariant,
-                                fontWeight: FontWeight.w700,
-                                fontSize: 11.5,
-                              ),
-                            ),
-                          ],
+                        // Um indicador de status por linha. Antes havia dois
+                        // ("Em aberto" aqui e "Pendente" embaixo do valor)
+                        // dizendo a mesma coisa.
+                        MoneyText(
+                          f.valor,
+                          sentido: atrasada
+                              ? SentidoValor.atrasado
+                              : SentidoValor.neutro,
                         ),
                       ],
                     ),
@@ -699,7 +718,7 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
     if (pctRaw >= m.alertaPct2) {
       barColor = cs.error;
     } else if (pctRaw >= m.alertaPct1) {
-      barColor = Colors.orange.shade800;
+      barColor = VoxCores.of(context).atencao;
     }
 
     return InkWell(
@@ -784,18 +803,13 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
 
   Widget _orcamentoMesCard(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
     final ref = DateTime.now();
-    final mesLabel = DateFormat('MM/yyyy').format(ref);
+    final mesLabel = DateFormat('MMMM', 'pt_BR').format(ref);
     const maxLinhas = 4;
 
     return Card(
-      margin: EdgeInsets.zero,
-      elevation: 0,
-      color: cs.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: cs.outlineVariant.withOpacity(0.55)),
-      ),
+      // Estilo (borda, raio, elevação, margem) vem do `cardTheme`.
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
         onTap: () => _goMain(MetricasPage.routeName),
@@ -823,28 +837,23 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Orçamento do mês ($mesLabel)',
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w800,
-                            fontSize: 14.5,
-                          ),
+                          'Orçamento de $mesLabel',
+                          style: tt.titleSmall,
                         ),
                         const SizedBox(height: 2),
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.centerLeft,
-                          child: Text(
-                            _orcamentoMesLinhas.isEmpty
-                                ? 'Defina limites por categoria (ou geral), por forma de pagamento, e acompanhe o quanto já gastou.'
-                                : '${_orcamentoMesLinhas.length} métrica(s) mensal(is) ativa(s).',
-                            maxLines: 1,
-                            softWrap: false,
-                            style: TextStyle(
-                              color: cs.onSurfaceVariant,
-                              fontWeight: FontWeight.w600,
-                              fontSize: 12.5,
-                            ),
-                          ),
+                        // Sem FittedBox: ele encolhia a frase até caber numa
+                        // linha só, o que numa coluna de ~200px dava algo
+                        // perto de 5px. A explicação longa saiu daqui e virou
+                        // o estado vazio, logo abaixo — é onde ela serve.
+                        Text(
+                          _orcamentoMesLinhas.isEmpty
+                              ? 'Nenhum limite definido ainda'
+                              : '${contar(_orcamentoMesLinhas.length, 'métrica', 'métricas')} '
+                                  '${plural(_orcamentoMesLinhas.length, 'mensal ativa', 'mensais ativas')}.',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: tt.bodySmall
+                              ?.copyWith(color: cs.onSurfaceVariant),
                         ),
                       ],
                     ),
@@ -881,15 +890,27 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
                   },
                 ),
                 if (_orcamentoMesLinhas.length > maxLinhas)
-                  Text(
-                    '+ ${_orcamentoMesLinhas.length - maxLinhas} outra(s) em Métricas',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: cs.primary,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 12.5,
-                    ),
-                  ),
+                  Builder(builder: (_) {
+                    final resto = _orcamentoMesLinhas.length - maxLinhas;
+                    return Text(
+                      '+ ${contar(resto, 'outra', 'outras')} em Métricas',
+                      textAlign: TextAlign.center,
+                      style: tt.labelLarge?.copyWith(color: cs.primary),
+                    );
+                  }),
+              ] else ...[
+                // A explicação do que é um orçamento só aparece para quem
+                // ainda não tem nenhum. Quando há métricas, o subtítulo já
+                // diz quantas são e esta frase vira ruído.
+                const SizedBox(height: 10),
+                const Divider(height: 1),
+                const SizedBox(height: 10),
+                Text(
+                  'Defina um teto de gasto por categoria ou forma de pagamento '
+                  'e acompanhe quanto já saiu no mês.',
+                  style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+                ),
+                const SizedBox(height: 4),
               ],
             ],
           ),
@@ -911,13 +932,7 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
     final cs = Theme.of(context).colorScheme;
     final acc = accent ?? cs.primary;
     return Card(
-      margin: EdgeInsets.zero,
-      elevation: 0,
-      color: cs.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: cs.outlineVariant.withOpacity(0.55)),
-      ),
+      // Estilo (borda, raio, elevação, margem) vem do `cardTheme`.
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
         onTap: onTap,
@@ -973,192 +988,216 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Home'),
-        actions: [
-          IconButton(
-            tooltip: 'Abrir lançamentos',
-            icon: const Icon(Icons.table_rows),
-            onPressed: () => _goMain('/lancamentos'),
+    return RolagemEscondeFab(
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Home'),
+          actions: [
+            IconButton(
+              tooltip: 'Personalizar a Home',
+              icon: const Icon(Icons.tune),
+              onPressed: _abrirConfig,
+            ),
+            IconButton(
+              tooltip: 'Abrir lançamentos',
+              icon: const Icon(Icons.table_rows),
+              onPressed: () => _goMain('/lancamentos'),
+            ),
+            IconButton(
+              tooltip: 'FinTrack IA',
+              icon: const Icon(Icons.auto_awesome_outlined),
+              onPressed: () => _goMain(IaChatPage.routeName),
+            ),
+            IconButton(icon: const Icon(Icons.refresh), onPressed: _load),
+          ],
+        ),
+        drawer: const AppDrawer(currentRoute: '/'),
+        floatingActionButton: FabOcultavel(
+          child: FloatingActionButton.extended(
+            onPressed: _onMicPressed,
+            icon: const Icon(Icons.mic),
+            label: const Text('Lançar por voz'),
           ),
-          IconButton(
-            tooltip: 'FinTrack IA',
-            icon: const Icon(Icons.auto_awesome_outlined),
-            onPressed: () => _goMain(IaChatPage.routeName),
-          ),
-          IconButton(icon: const Icon(Icons.refresh), onPressed: _load),
-        ],
-      ),
-      drawer: const AppDrawer(currentRoute: '/'),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _onMicPressed,
-        icon: const Icon(Icons.mic),
-        label: const Text('Lançar por voz'),
-      ),
-      body:
-          _loading
-              ? const Center(child: CircularProgressIndicator())
-              : (_error != null)
-              ? Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Text(
-                        'Não consegui carregar a Home.',
-                        style: TextStyle(fontWeight: FontWeight.w800),
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        _error!,
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 12),
-                      FilledButton.icon(
-                        onPressed: _load,
-                        icon: const Icon(Icons.refresh),
-                        label: const Text('Tentar novamente'),
-                      ),
-                    ],
+        ),
+        body:
+            _loading
+                ? const Center(child: CircularProgressIndicator())
+                : (_error != null)
+                ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Text(
+                          'Não consegui carregar a Home.',
+                          style: TextStyle(fontWeight: FontWeight.w800),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          _error!,
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 12),
+                        FilledButton.icon(
+                          onPressed: _load,
+                          icon: const Icon(Icons.refresh),
+                          label: const Text('Tentar novamente'),
+                        ),
+                      ],
+                    ),
                   ),
+                )
+                : Builder(
+                  builder: (context) {
+                    final cards = _cardsVisiveis(context);
+                    if (cards.isEmpty) return _homeVazia(context);
+                    return ListView.separated(
+                      padding: listViewPaddingWithBottomInset(
+                        context,
+                        const EdgeInsets.all(16),
+                      ),
+                      itemCount: cards.length,
+                      separatorBuilder: (_, __) => const SizedBox(height: 12),
+                      itemBuilder: (_, i) => cards[i],
+                    );
+                  },
                 ),
-              )
-              : ListView(
-                padding: listViewPaddingWithBottomInset(context, const EdgeInsets.all(16)),
-                children: [
-                  _orcamentoMesCard(context),
-                  const SizedBox(height: 12),
-                  _faturasCartaoCard(context),
-                  const SizedBox(height: 12),
-                  if (_alertasMetricas.isNotEmpty) ...[
-                    _actionCard(
-                      context: context,
-                      icon: Icons.insights_outlined,
-                      title:
-                          _alertasMetricas.length == 1
-                              ? '1 métrica em atenção'
-                              : '${_alertasMetricas.length} métricas em atenção',
-                      subtitle:
-                          _alertasMetricas
-                              .take(3)
-                              .map(
-                                (a) =>
-                                    '${a.consumo.percentual.toStringAsFixed(0)}% do limite',
-                              )
-                              .join(' • '),
-                      onTap: () => _goMain(MetricasPage.routeName),
-                      ctaText: 'Ver',
-                      onCta: () => _goMain(MetricasPage.routeName),
-                      accent: Colors.orange.shade800,
-                    ),
-                    const SizedBox(height: 12),
-                  ],
-                  if (_parcelamentosAte != null && _qtdParcelamentosEmAberto > 0) ...[
-                    _actionCard(
-                      context: context,
-                      icon: Icons.view_timeline_outlined,
-                      title:
-                          _qtdParcelamentosEmAberto == 1
-                              ? '1 parcelamento em aberto'
-                              : '$_qtdParcelamentosEmAberto parcelamentos em aberto',
-                      subtitle:
-                          'Até ${DateFormat('dd/MM/yyyy').format(_parcelamentosAte!)}'
-                          '${_baseUltimaFaturaLabel == null ? '' : ' · base: última fatura $_baseUltimaFaturaLabel'}',
-                      onTap: () => _goMain('/parcelamentos'),
-                      ctaText: 'Ver',
-                      onCta: () => _goMain('/parcelamentos'),
-                      accent: Colors.green.shade700,
-                    ),
-                    const SizedBox(height: 12),
-                  ],
-                  if (_qtdComprasFinalizandoMes > 0) ...[
-                    _actionCard(
-                      context: context,
-                      icon: Icons.event_available_outlined,
-                      title:
-                          _qtdComprasFinalizandoMes == 1
-                              ? '1 compra finaliza este mês'
-                              : '$_qtdComprasFinalizandoMes compras finalizam este mês',
-                      subtitle:
-                          'Última parcela em ${DateFormat('MM/yyyy').format(DateTime.now())}',
-                      onTap: () => _goMainArgs(
-                        '/parcelamentos',
-                        { 'filtro': 'finalizandoMes' },
-                      ),
-                      ctaText: 'Ver',
-                      onCta: () => _goMainArgs(
-                        '/parcelamentos',
-                        { 'filtro': 'finalizandoMes' },
-                      ),
-                      accent: Colors.teal.shade700,
-                    ),
-                    const SizedBox(height: 12),
-                  ],
-                  _actionCard(
-                    context: context,
-                    icon: Icons.notifications_active_outlined,
-                    title:
-                        (_vencimentosHoje.isEmpty && _vencidos.isEmpty)
-                            ? 'Nenhum vencimento para hoje'
-                            : (_vencidos.isNotEmpty
-                                ? '${_vencidos.length} vencido(s) • ${_vencimentosHoje.length} para hoje'
-                                : '${_vencimentosHoje.length} vencimento(s) para hoje'),
-                    subtitle:
-                        (_vencimentosHoje.isEmpty && _vencidos.isEmpty)
-                            ? 'Tudo certo por hoje.'
-                            : [..._vencidos, ..._vencimentosHoje]
-                                .take(3)
-                                .map(
-                                  (e) =>
-                                      '${e.descricao} (${DateFormat('dd/MM').format(e.dataVencimento)})',
-                                )
-                                .join(' • '),
-                    onTap: () => _goMain('/contas-pagar'),
-                    ctaText: 'Ver',
-                    onCta: () => _goMain('/contas-pagar'),
-                    accent:
-                        _vencidos.isNotEmpty
-                            ? Theme.of(context).colorScheme.error
-                            : Colors.orange.shade800,
-                  ),
-                  const SizedBox(height: 12),
-                  _actionCard(
-                    context: context,
-                    icon: Icons.alarm,
-                    title:
-                        (_lembretesHoje.isEmpty && _lembretesAtrasados.isEmpty)
-                            ? 'Nenhum lembrete pendente'
-                            : (_lembretesAtrasados.isNotEmpty
-                                ? '${_lembretesAtrasados.length} atrasado(s) • ${_lembretesHoje.length} para hoje'
-                                : '${_lembretesHoje.length} lembrete(s) para hoje'),
-                    subtitle:
-                        (_lembretesHoje.isEmpty && _lembretesAtrasados.isEmpty)
-                            ? 'Tudo certo por enquanto.'
-                            : [..._lembretesAtrasados, ..._lembretesHoje]
-                                .take(3)
-                                .map(
-                                  (e) =>
-                                      '${e.titulo} (${DateFormat('dd/MM HH:mm').format(e.dataHora)})',
-                                )
-                                .join(' • '),
-                    onTap: () => _goMain('/lembretes'),
-                    ctaText: 'Ver',
-                    onCta: () => _goMain('/lembretes'),
-                    accent: Theme.of(context).colorScheme.tertiary,
-                  ),
-                  const SizedBox(height: 12),
-                  _actionCard(
-                    context: context,
-                    icon: Icons.home_work_outlined,
-                    title: 'Despesas fixas',
-                    subtitle: 'Gerenciar contas mensais automáticas',
-                    onTap: () => _goMain('/despesas-fixas'),
-                  ),
-                ],
-              ),
+    ),
     );
+  }
+
+  /// Os cards na ordem da Home, já filtrados pela escolha do usuário.
+  ///
+  /// Sem espaçadores no meio: quem separa é o `ListView.separated`, senão
+  /// esconder um bloco deixaria um buraco de 12px no lugar dele.
+  List<Widget> _cardsVisiveis(BuildContext context) {
+    return [
+      if (_mostrar(BlocoHome.orcamento)) _orcamentoMesCard(context),
+      if (_mostrar(BlocoHome.faturasCartao)) _faturasCartaoCard(context),
+      if (_mostrar(BlocoHome.alertasMetricas) && _alertasMetricas.isNotEmpty)
+        _actionCard(
+          context: context,
+          icon: Icons.insights_outlined,
+          title: _alertasMetricas.length == 1
+              ? '1 métrica em atenção'
+              : '${_alertasMetricas.length} métricas em atenção',
+          subtitle: _alertasMetricas
+              .take(3)
+              .map((a) => '${a.consumo.percentual.toStringAsFixed(0)}% do limite')
+              .join(' • '),
+          onTap: () => _goMain(MetricasPage.routeName),
+          ctaText: 'Ver',
+          onCta: () => _goMain(MetricasPage.routeName),
+          accent: VoxCores.of(context).atencao,
+        ),
+      if (_mostrar(BlocoHome.parcelamentos) &&
+          _parcelamentosAte != null &&
+          _qtdParcelamentosEmAberto > 0)
+        _actionCard(
+          context: context,
+          icon: Icons.view_timeline_outlined,
+          title: _qtdParcelamentosEmAberto == 1
+              ? '1 parcelamento em aberto'
+              : '$_qtdParcelamentosEmAberto parcelamentos em aberto',
+          subtitle:
+              'Até ${DateFormat('dd/MM/yyyy').format(_parcelamentosAte!)}'
+              '${_baseUltimaFaturaLabel == null ? '' : ' · base: última fatura $_baseUltimaFaturaLabel'}',
+          onTap: () => _goMain('/parcelamentos'),
+          ctaText: 'Ver',
+          onCta: () => _goMain('/parcelamentos'),
+          accent: Theme.of(context).colorScheme.primary,
+        ),
+      if (_mostrar(BlocoHome.comprasFinalizando) && _qtdComprasFinalizandoMes > 0)
+        _actionCard(
+          context: context,
+          icon: Icons.event_available_outlined,
+          title: _qtdComprasFinalizandoMes == 1
+              ? '1 compra finaliza este mês'
+              : '$_qtdComprasFinalizandoMes compras finalizam este mês',
+          subtitle:
+              'Última parcela em ${DateFormat('MM/yyyy').format(DateTime.now())}',
+          onTap: () =>
+              _goMainArgs('/parcelamentos', {'filtro': 'finalizandoMes'}),
+          ctaText: 'Ver',
+          onCta: () =>
+              _goMainArgs('/parcelamentos', {'filtro': 'finalizandoMes'}),
+          accent: Theme.of(context).colorScheme.primary,
+        ),
+      if (_mostrar(BlocoHome.vencimentos))
+        _actionCard(
+          context: context,
+          icon: Icons.notifications_active_outlined,
+          title: (_vencimentosHoje.isEmpty && _vencidos.isEmpty)
+              ? 'Nenhum vencimento para hoje'
+              : (_vencidos.isNotEmpty
+                  ? '${contar(_vencidos.length, 'vencido', 'vencidos')} • ${_vencimentosHoje.length} para hoje'
+                  : '${contar(_vencimentosHoje.length, 'vencimento', 'vencimentos')} para hoje'),
+          subtitle: (_vencimentosHoje.isEmpty && _vencidos.isEmpty)
+              ? 'Tudo certo por hoje.'
+              : [..._vencidos, ..._vencimentosHoje]
+                  .take(3)
+                  .map((e) =>
+                      '${e.descricao} (${DateFormat('dd/MM').format(e.dataVencimento)})')
+                  .join(' • '),
+          onTap: () => _goMain('/contas-pagar'),
+          ctaText: 'Ver',
+          onCta: () => _goMain('/contas-pagar'),
+          accent: _vencidos.isNotEmpty
+              ? Theme.of(context).colorScheme.error
+              : VoxCores.of(context).atencao,
+        ),
+      if (_mostrar(BlocoHome.lembretes))
+        _actionCard(
+          context: context,
+          icon: Icons.alarm,
+          title: (_lembretesHoje.isEmpty && _lembretesAtrasados.isEmpty)
+              ? 'Nenhum lembrete pendente'
+              : (_lembretesAtrasados.isNotEmpty
+                  ? '${contar(_lembretesAtrasados.length, 'atrasado', 'atrasados')} • ${_lembretesHoje.length} para hoje'
+                  : '${contar(_lembretesHoje.length, 'lembrete', 'lembretes')} para hoje'),
+          subtitle: (_lembretesHoje.isEmpty && _lembretesAtrasados.isEmpty)
+              ? 'Tudo certo por enquanto.'
+              : [..._lembretesAtrasados, ..._lembretesHoje]
+                  .take(3)
+                  .map((e) =>
+                      '${e.titulo} (${DateFormat('dd/MM HH:mm').format(e.dataHora)})')
+                  .join(' • '),
+          onTap: () => _goMain('/lembretes'),
+          ctaText: 'Ver',
+          onCta: () => _goMain('/lembretes'),
+          accent: Theme.of(context).colorScheme.tertiary,
+        ),
+      if (_mostrar(BlocoHome.despesasFixas))
+        _actionCard(
+          context: context,
+          icon: Icons.home_work_outlined,
+          title: 'Despesas fixas',
+          subtitle: 'Gerenciar contas mensais automáticas',
+          onTap: () => _goMain('/despesas-fixas'),
+        ),
+    ];
+  }
+
+  /// Quando o usuário esconde tudo, a Home não pode virar uma tela branca sem
+  /// explicação: o caminho de volta tem de estar à vista.
+  Widget _homeVazia(BuildContext context) {
+    return VoxEmptyState(
+      icone: Icons.dashboard_customize_outlined,
+      titulo: 'Sua Home está vazia',
+      descricao:
+          'Todos os blocos estão escondidos. Escolha o que quer ver aqui.',
+      rotuloAcao: 'Personalizar a Home',
+      onAcao: _abrirConfig,
+    );
+  }
+
+  Future<void> _abrirConfig() async {
+    final mudou = await Navigator.pushNamed(context, HomeConfigPage.routeName);
+    if (!mounted) return;
+    // Recarrega só quando algo mudou: o _load é caro e sair sem mexer em nada
+    // é o caso comum.
+    if (mudou == true) await _load();
   }
 }

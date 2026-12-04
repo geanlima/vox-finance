@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:vox_finance/ui/core/service/manutencao_sqlite_upload_service.dart';
+import 'package:vox_finance/ui/core/utils/plural.dart';
 
 Future<void> mostrarSqliteImportacaoResultadoDialog(
   BuildContext context,
@@ -30,7 +31,7 @@ Future<void> mostrarSqliteImportacaoResultadoDialog(
               ],
               const SizedBox(height: 8),
               Text(
-                '${r.registrosPorTabela.length} tabela(s) no resumo',
+                '${contar(r.registrosPorTabela.length, 'tabela', 'tabelas')} no resumo',
                 style: TextStyle(
                   color: cs.onSurfaceVariant,
                   fontSize: 13,

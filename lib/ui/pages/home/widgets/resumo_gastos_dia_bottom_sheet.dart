@@ -12,6 +12,7 @@ import 'package:vox_finance/ui/pages/home/models/grupo_resumo_dia.dart';
 import 'package:vox_finance/ui/pages/home/widgets/resumo_grupo_lancamentos_bottom_sheet.dart';
 import 'package:vox_finance/ui/pages/home/widgets/resumo_gastos_dia_item.dart';
 import 'package:vox_finance/ui/core/layout/list_scroll_padding.dart';
+import 'package:vox_finance/ui/widgets/pegador_folha.dart';
 
 /// Lista já filtrada pelo chamador; aqui só agrupa por forma/cartão/conta.
 enum ModoListaResumoMovimento {
@@ -167,18 +168,7 @@ class ResumoGastosDiaBottomSheet extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-              const SizedBox(height: 8),
-              Center(
-                child: Container(
-                  width: 38,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: Colors.grey.shade400,
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
+              const PegadorFolha(),
 
               // CABEÇALHO
               Padding(
@@ -196,7 +186,7 @@ class ResumoGastosDiaBottomSheet extends StatelessWidget {
                     Text(
                       dateDiaFormat.format(dataSelecionada),
                       style: tema.textTheme.bodySmall?.copyWith(
-                        color: Colors.grey[600],
+                        color: tema.colorScheme.onSurfaceVariant,
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -231,9 +221,11 @@ class ResumoGastosDiaBottomSheet extends StatelessWidget {
                             children: [
                               Text(
                                 rotuloTotal,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 12,
-                                  color: Colors.black54,
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurfaceVariant,
                                 ),
                               ),
                               Text(
@@ -253,7 +245,7 @@ class ResumoGastosDiaBottomSheet extends StatelessWidget {
                     Text(
                       'Detalhado por forma / cartão / conta',
                       style: tema.textTheme.labelMedium?.copyWith(
-                        color: Colors.grey[700],
+                        color: tema.colorScheme.onSurfaceVariant,
                         letterSpacing: 0.3,
                       ),
                     ),

@@ -10,6 +10,8 @@ import 'package:vox_finance/ui/data/models/cartao_credito.dart';
 import 'package:vox_finance/ui/data/models/cartao_credito_calendario.dart';
 import 'package:vox_finance/ui/data/modules/cartoes_credito/cartao_credito_repository.dart';
 import 'package:vox_finance/ui/core/layout/list_scroll_padding.dart';
+import 'package:vox_finance/ui/core/utils/plural.dart';
+import 'package:vox_finance/ui/widgets/pegador_folha.dart';
 
 class CartaoCreditoPage extends StatefulWidget {
   const CartaoCreditoPage({super.key});
@@ -54,6 +56,12 @@ class _CartaoCreditoPageState extends State<CartaoCreditoPage> {
     }
   }
 
+  /// Estas cores ficam literais de propósito, e são a exceção à regra.
+  ///
+  /// Azul da Visa, vermelho da Mastercard, amarelo-laranja da Elo: é a cor da
+  /// marca, não um estado da sua vida financeira. Puxar isso do `ColorScheme`
+  /// faria a Visa mudar de cor junto com o tema, que é justamente o contrário
+  /// do que uma bandeira precisa.
   Color _corBandeira(String bandeira) {
     final b = bandeira.toLowerCase();
     if (b.contains('visa')) return Colors.blue.shade700;
@@ -130,6 +138,7 @@ class _CartaoCreditoPageState extends State<CartaoCreditoPage> {
             // ========= ESCOLHER FOTO (CÂMERA OU GALERIA) =========
             Future<void> _escolherFoto() async {
               await showModalBottomSheet(
+                showDragHandle: true,
                 context: modalContext,
                 shape: const RoundedRectangleBorder(
                   borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
@@ -372,7 +381,7 @@ class _CartaoCreditoPageState extends State<CartaoCreditoPage> {
                                   'Se um mês não estiver aqui, o app usa o padrão do cartão.',
                                   style: TextStyle(
                                     fontSize: 12,
-                                    color: Colors.grey.shade700,
+                                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                                   ),
                                 ),
                               ),
@@ -382,10 +391,10 @@ class _CartaoCreditoPageState extends State<CartaoCreditoPage> {
                                   width: double.infinity,
                                   padding: const EdgeInsets.all(16),
                                   decoration: BoxDecoration(
-                                    color: Colors.grey.shade50,
+                                    color: Theme.of(context).colorScheme.surfaceContainerHighest,
                                     borderRadius: BorderRadius.circular(14),
                                     border: Border.all(
-                                      color: Colors.grey.shade200,
+                                      color: Theme.of(context).colorScheme.outlineVariant,
                                     ),
                                   ),
                                   child: Row(
@@ -394,14 +403,14 @@ class _CartaoCreditoPageState extends State<CartaoCreditoPage> {
                                         width: 44,
                                         height: 44,
                                         decoration: BoxDecoration(
-                                          color: Colors.orange.shade50,
+                                          color: Theme.of(context).colorScheme.surfaceContainerHighest,
                                           borderRadius: BorderRadius.circular(
                                             14,
                                           ),
                                         ),
                                         child: Icon(
                                           Icons.info_outline,
-                                          color: Colors.orange.shade700,
+                                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                                         ),
                                       ),
                                       const SizedBox(width: 12),
@@ -438,7 +447,7 @@ class _CartaoCreditoPageState extends State<CartaoCreditoPage> {
                                             14,
                                           ),
                                           border: Border.all(
-                                            color: Colors.grey.shade200,
+                                            color: Theme.of(context).colorScheme.outlineVariant,
                                           ),
                                           color: Colors.white,
                                         ),
@@ -517,7 +526,7 @@ class _CartaoCreditoPageState extends State<CartaoCreditoPage> {
                                                   await recarregar();
                                                 },
                                                 backgroundColor:
-                                                    Colors.red.shade600,
+                                                    Theme.of(context).colorScheme.error,
                                                 foregroundColor: Colors.white,
                                                 icon: Icons.delete_outline,
                                                 label: 'Excluir',
@@ -532,13 +541,13 @@ class _CartaoCreditoPageState extends State<CartaoCreditoPage> {
                                                 width: 44,
                                                 height: 44,
                                                 decoration: BoxDecoration(
-                                                  color: Colors.teal.shade50,
+                                                  color: Theme.of(context).colorScheme.secondaryContainer,
                                                   borderRadius:
                                                       BorderRadius.circular(14),
                                                 ),
                                                 child: Icon(
                                                   Icons.event,
-                                                  color: Colors.teal.shade700,
+                                                  color: Theme.of(context).colorScheme.onSecondaryContainer,
                                                 ),
                                               ),
                                               const SizedBox(width: 12),
@@ -702,7 +711,7 @@ class _CartaoCreditoPageState extends State<CartaoCreditoPage> {
                               'Escolha o escopo e se deve incluir meses pagos.',
                               style: TextStyle(
                                 fontSize: 12,
-                                color: Colors.grey.shade700,
+                                color: Theme.of(context).colorScheme.onSurfaceVariant,
                               ),
                             ),
                             const SizedBox(height: 12),
@@ -739,7 +748,7 @@ class _CartaoCreditoPageState extends State<CartaoCreditoPage> {
                                         'Se o vencimento mudar, o app reabre automaticamente.',
                                         style: TextStyle(
                                           fontSize: 12,
-                                          color: Colors.grey.shade700,
+                                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                                         ),
                                       ),
                                       value: incluirPagos,
@@ -843,6 +852,7 @@ class _CartaoCreditoPageState extends State<CartaoCreditoPage> {
                       ),
                       child: Column(
                         children: [
+                          const PegadorFolha(),
                           // ---------- CONTEÚDO ROLÁVEL ----------
                           Expanded(
                             child: SingleChildScrollView(
@@ -851,17 +861,6 @@ class _CartaoCreditoPageState extends State<CartaoCreditoPage> {
                               child: Column(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  // "pegador"
-                                  Container(
-                                    width: 50,
-                                    height: 4,
-                                    margin: const EdgeInsets.only(bottom: 12),
-                                    decoration: BoxDecoration(
-                                      color: Colors.grey.shade400,
-                                      borderRadius: BorderRadius.circular(999),
-                                    ),
-                                  ),
-
                                   // Título
                                   Row(
                                     children: [
@@ -888,10 +887,6 @@ class _CartaoCreditoPageState extends State<CartaoCreditoPage> {
 
                                   // ================== SEÇÃO IDENTIFICAÇÃO ==================
                                   Card(
-                                    elevation: 1,
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(16),
-                                    ),
                                     child: Padding(
                                       padding: const EdgeInsets.all(14),
                                       child: Column(
@@ -922,7 +917,7 @@ class _CartaoCreditoPageState extends State<CartaoCreditoPage> {
                                                           )
                                                           : null,
                                                   backgroundColor:
-                                                      Colors.grey.shade200,
+                                                      Theme.of(context).colorScheme.surfaceContainerHighest,
                                                   child:
                                                       (fotoPath == null ||
                                                               fotoPath!.isEmpty)
@@ -940,7 +935,7 @@ class _CartaoCreditoPageState extends State<CartaoCreditoPage> {
                                                   'Ela será usada como ícone visual do cartão.',
                                                   style: TextStyle(
                                                     fontSize: 11,
-                                                    color: Colors.grey.shade600,
+                                                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                                                   ),
                                                 ),
                                               ),
@@ -1033,10 +1028,6 @@ class _CartaoCreditoPageState extends State<CartaoCreditoPage> {
                                   // =============== SEÇÃO FATURA / LIMITE ==================
                                   if (mostraCamposFatura)
                                     Card(
-                                      elevation: 1,
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(16),
-                                      ),
                                       child: Padding(
                                         padding: const EdgeInsets.all(14),
                                         child: Column(
@@ -1067,13 +1058,13 @@ class _CartaoCreditoPageState extends State<CartaoCreditoPage> {
                                                         BorderRadius.circular(
                                                           999,
                                                         ),
-                                                    color: Colors.blue.shade50,
+                                                    color: Theme.of(context).colorScheme.secondaryContainer,
                                                   ),
-                                                  child: const Text(
+                                                  child: Text(
                                                     'Crédito',
                                                     style: TextStyle(
                                                       fontSize: 10,
-                                                      color: Colors.blue,
+                                                      color: Theme.of(context).colorScheme.onSecondaryContainer,
                                                     ),
                                                   ),
                                                 ),
@@ -1084,7 +1075,7 @@ class _CartaoCreditoPageState extends State<CartaoCreditoPage> {
                                               'Essas informações ajudam o app a agrupar lançamentos por fatura e controlar melhor o uso do cartão.',
                                               style: TextStyle(
                                                 fontSize: 11,
-                                                color: Colors.grey.shade600,
+                                                color: Theme.of(context).colorScheme.onSurfaceVariant,
                                               ),
                                             ),
                                             const SizedBox(height: 12),
@@ -1098,7 +1089,7 @@ class _CartaoCreditoPageState extends State<CartaoCreditoPage> {
                                                 'organizar os lançamentos na fatura.',
                                                 style: TextStyle(
                                                   fontSize: 11,
-                                                  color: Colors.grey.shade600,
+                                                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                                                 ),
                                               ),
                                               value: controlaFatura,
@@ -1207,7 +1198,7 @@ class _CartaoCreditoPageState extends State<CartaoCreditoPage> {
                                                 'Se um mês não estiver configurado aqui, o app usa os dias padrão do cartão.',
                                                 style: TextStyle(
                                                   fontSize: 11,
-                                                  color: Colors.grey.shade600,
+                                                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                                                 ),
                                               ),
                                             ],
@@ -1392,10 +1383,6 @@ class _CartaoCreditoPageState extends State<CartaoCreditoPage> {
                   children: [
                     // Cabeçalho / resumo
                     Card(
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      elevation: 1,
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 16,
@@ -1420,10 +1407,10 @@ class _CartaoCreditoPageState extends State<CartaoCreditoPage> {
                                   Text(
                                     qtd == 0
                                         ? 'Nenhum cartão cadastrado ainda.'
-                                        : '$qtd cartão(s) cadastrado(s). Toque em um para editar.',
+                                        : '${contar(qtd, 'cartão', 'cartões')} ${plural(qtd, 'cadastrado', 'cadastrados')}. Toque em um para editar.',
                                     style: TextStyle(
                                       fontSize: 12,
-                                      color: Colors.grey.shade600,
+                                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                                     ),
                                   ),
                                 ],
@@ -1494,10 +1481,6 @@ class _CartaoCreditoPageState extends State<CartaoCreditoPage> {
                                           : infoFatura.join(' • ');
 
                                   return Card(
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(14),
-                                    ),
-                                    elevation: 2,
                                     child: InkWell(
                                       borderRadius: BorderRadius.circular(14),
                                       onTap: () => _abrirForm(existente: c),
@@ -1560,7 +1543,7 @@ class _CartaoCreditoPageState extends State<CartaoCreditoPage> {
                                                     style: TextStyle(
                                                       fontSize: 12,
                                                       color:
-                                                          Colors.grey.shade700,
+                                                          Theme.of(context).colorScheme.onSurfaceVariant,
                                                     ),
                                                   ),
                                                   if (c.codigoCartaoApi !=
@@ -1572,8 +1555,9 @@ class _CartaoCreditoPageState extends State<CartaoCreditoPage> {
                                                       'Integração: ${c.codigoCartaoApi}',
                                                       style: TextStyle(
                                                         fontSize: 11,
-                                                        color:
-                                                            Colors.teal.shade700,
+                                                        color: Theme.of(context)
+                                                            .colorScheme
+                                                            .onSurfaceVariant,
                                                         fontWeight:
                                                             FontWeight.w500,
                                                       ),

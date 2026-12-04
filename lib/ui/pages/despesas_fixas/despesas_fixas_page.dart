@@ -16,6 +16,8 @@ import 'package:vox_finance/ui/data/modules/contas_pagar/conta_pagar_repository.
 import 'package:vox_finance/ui/data/modules/despesas_fixas/despesa_fixa_repository.dart';
 import 'package:vox_finance/ui/widgets/app_drawer.dart';
 import 'package:vox_finance/ui/core/layout/list_scroll_padding.dart';
+import 'package:vox_finance/ui/widgets/vox_empty_state.dart';
+import 'package:vox_finance/ui/core/theme/app_theme.dart';
 
 class DespesasFixasPage extends StatefulWidget {
   const DespesasFixasPage({super.key});
@@ -62,6 +64,19 @@ class _DespesasFixasPageState extends State<DespesasFixasPage> {
     final raw = DateFormat('MMMM yyyy', 'pt_BR').format(ref);
     if (raw.isEmpty) return raw;
     return raw[0].toUpperCase() + raw.substring(1);
+  }
+
+  /// O dia de vencimento desta despesa já passou no mês corrente?
+  ///
+  /// É o que separa "ainda vou pagar" de "está atrasado" — e só o segundo
+  /// ganha a cor de erro. Um mês com menos dias que o `diaVencimento` (dia 31
+  /// em fevereiro) conta como vencido no último dia do mês, que é quando a
+  /// cobrança de fato cai.
+  bool _jaVenceuNoMes(int diaVencimento) {
+    final hoje = DateTime.now();
+    final ultimoDiaDoMes = DateTime(hoje.year, hoje.month + 1, 0).day;
+    final dia = diaVencimento.clamp(1, ultimoDiaDoMes);
+    return hoje.day > dia;
   }
 
   String _subtituloSituacaoMes(DespesaFixaMesLinha linha) {
@@ -633,7 +648,15 @@ class _DespesasFixasPageState extends State<DespesasFixasPage> {
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _resumo == null || _resumo!.linhas.isEmpty
-          ? const Center(child: Text('Nenhuma despesa fixa cadastrada.'))
+          ? VoxEmptyState(
+              icone: Icons.home_work_outlined,
+              titulo: 'Nenhuma despesa fixa',
+              descricao:
+                  'Aluguel, internet, mensalidades: cadastre uma vez e o app '
+                  'gera a conta todo mês sozinho.',
+              rotuloAcao: 'Cadastrar despesa fixa',
+              onAcao: _openForm,
+            )
           : Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -660,7 +683,7 @@ class _DespesasFixasPageState extends State<DespesasFixasPage> {
                                   context,
                                   'Quitado no mês',
                                   _money.format(_resumo!.totalPago),
-                                  Colors.green.shade700,
+                                  Theme.of(context).colorScheme.onSurface,
                                 ),
                               ),
                               const SizedBox(width: 8),
@@ -669,7 +692,7 @@ class _DespesasFixasPageState extends State<DespesasFixasPage> {
                                   context,
                                   'Falta pagar',
                                   _money.format(_resumo!.totalPendente),
-                                  Colors.orange.shade800,
+                                  Theme.of(context).colorScheme.onSurface,
                                 ),
                               ),
                             ],
@@ -679,7 +702,7 @@ class _DespesasFixasPageState extends State<DespesasFixasPage> {
                             context,
                             'Total do mês (quitado + pendente)',
                             _money.format(_resumo!.totalMes),
-                            Theme.of(context).colorScheme.primary,
+                            Theme.of(context).colorScheme.onSurface,
                             fullWidth: true,
                           ),
                         ],
@@ -698,8 +721,10 @@ class _DespesasFixasPageState extends State<DespesasFixasPage> {
                 final linha = _resumo!.linhas[i];
                 final d = linha.fixa;
                 final theme = Theme.of(context);
-                final primary = theme.colorScheme.primary;
-                final danger = Colors.red.shade400;
+                final cs = theme.colorScheme;
+                final vox = VoxCores.of(context);
+                final primary = cs.primary;
+                final danger = cs.error;
                 final podeReabrir = linha.conta?.pago == true;
                 return Slidable(
                   key: ValueKey(d.id ?? i),
@@ -710,7 +735,7 @@ class _DespesasFixasPageState extends State<DespesasFixasPage> {
                       if (podeReabrir)
                         CustomSlidableAction(
                           onPressed: (_) => _reabrirMes(linha),
-                          backgroundColor: Colors.orange.shade800,
+                          backgroundColor: vox.atencao,
                           borderRadius: BorderRadius.circular(12),
                           child: const Icon(
                             Icons.undo,
@@ -721,7 +746,7 @@ class _DespesasFixasPageState extends State<DespesasFixasPage> {
                       else
                         CustomSlidableAction(
                           onPressed: (_) => _pagarMes(d),
-                          backgroundColor: Colors.green.shade600,
+                          backgroundColor: vox.receita,
                           borderRadius: BorderRadius.circular(12),
                           child: const Icon(
                             Icons.check_circle,
@@ -757,18 +782,33 @@ class _DespesasFixasPageState extends State<DespesasFixasPage> {
                     child: ListTile(
                       title: Text(d.descricao),
                       isThreeLine: true,
-                      subtitle: Text(
-                        'Vence dia ${d.diaVencimento} • ${d.gerarAutomatico ? 'Auto mensal' : 'Manual'}\n'
-                        '${_subtituloSituacaoMes(linha)}',
-                        style: TextStyle(
-                          color: switch (linha.situacao) {
-                            DespesaFixaSituacaoMes.quitado => Colors.green.shade800,
-                            DespesaFixaSituacaoMes.pendente => Colors.orange.shade900,
-                            DespesaFixaSituacaoMes.semLancamento => null,
-                            DespesaFixaSituacaoMes.inativa => Colors.grey.shade700,
-                          },
-                          fontWeight: FontWeight.w600,
-                        ),
+                      // Em duas linhas separadas, e não num `Text` só: a cor
+                      // do status estava sendo aplicada no subtítulo inteiro,
+                      // e por isso o "Vence dia 1 • Auto mensal" — que é
+                      // agenda, não status — saía laranja em toda a lista.
+                      subtitle: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Vence dia ${d.diaVencimento} • '
+                            '${d.gerarAutomatico ? 'Auto mensal' : 'Manual'}',
+                            style: theme.textTheme.bodySmall
+                                ?.copyWith(color: cs.onSurfaceVariant),
+                          ),
+                          Text(
+                            _subtituloSituacaoMes(linha),
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              // Só o que já passou do dia e segue em aberto é
+                              // vermelho. "Pendente dentro do prazo" é
+                              // informação, não alarme.
+                              color: linha.situacao ==
+                                          DespesaFixaSituacaoMes.pendente &&
+                                      _jaVenceuNoMes(d.diaVencimento)
+                                  ? cs.error
+                                  : cs.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
                       ),
                       trailing: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
@@ -778,12 +818,12 @@ class _DespesasFixasPageState extends State<DespesasFixasPage> {
                             _money.format(linha.valorReferencia),
                             style: const TextStyle(fontWeight: FontWeight.bold),
                           ),
+                          // "Ativa" não é dinheiro entrando: a palavra já diz
+                          // o estado, não precisa de verde.
                           Text(
                             d.ativo ? 'Ativa' : 'Inativa',
-                            style: TextStyle(
-                              color: d.ativo ? Colors.green : Colors.grey,
-                              fontSize: 12,
-                            ),
+                            style: theme.textTheme.bodySmall
+                                ?.copyWith(color: cs.onSurfaceVariant),
                           ),
                         ],
                       ),
@@ -799,6 +839,9 @@ class _DespesasFixasPageState extends State<DespesasFixasPage> {
     );
   }
 
+  /// Mesmo desenho do `_totChip` de Contas a pagar — os dois são o par
+  /// "rótulo pequeno + número grande" que aparece em quatro telas, cada uma
+  /// com a sua cópia. Virar um `StatTile` compartilhado é item do Tier 3.
   Widget _totChip(
     BuildContext context,
     String label,
@@ -806,32 +849,31 @@ class _DespesasFixasPageState extends State<DespesasFixasPage> {
     Color color, {
     bool fullWidth = false,
   }) {
+    final cs = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
     return Container(
       width: fullWidth ? double.infinity : null,
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
+        // Fundo único: antes era verde, laranja e teal lado a lado, sem que a
+        // cor dissesse nada além de "este é o primeiro, este é o segundo".
+        color: cs.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withValues(alpha: 0.35)),
+        border: Border.all(color: cs.outlineVariant),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            label,
-            style: TextStyle(
-              fontSize: 11,
-              color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.75),
-            ),
+            label.toUpperCase(),
+            style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant),
           ),
           const SizedBox(height: 4),
           Text(
             value,
-            style: TextStyle(
-              fontWeight: FontWeight.w800,
-              fontSize: 15,
-              color: color,
-            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: tt.titleMedium?.copyWith(color: color),
           ),
         ],
       ),

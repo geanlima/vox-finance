@@ -7,6 +7,7 @@ import 'package:vox_finance/ui/core/theme/app_theme.dart';
 import 'package:vox_finance/ui/pages/auth/auth_gate_page.dart';
 import 'package:vox_finance/ui/pages/auth/login_unificado_page.dart';
 import 'package:vox_finance/ui/pages/home/home_dashboard_page.dart';
+import 'package:vox_finance/ui/pages/home/home_config_page.dart';
 import 'package:vox_finance/ui/pages/home/home_page.dart';
 import 'package:vox_finance/ui/pages/categorias/categorias_personalizadas_page.dart';
 import 'package:vox_finance/ui/pages/categorias/subcategorias_personalizadas_page.dart';
@@ -36,6 +37,8 @@ import 'package:vox_finance/ui/pages/planejamentos/planejamentos_despesa_list_pa
 import 'package:vox_finance/ui/pages/pessoas_me_devem/pessoas_me_devem_page.dart';
 import 'package:vox_finance/ui/widgets/app_drawer.dart';
 import 'package:vox_finance/v2/presentation/pages/ia_chat/ia_chat_page.dart';
+import 'package:vox_finance/v2/presentation/pages/balanco/zerar_banca_page.dart';
+import 'package:vox_finance/ui/widgets/vox_loading.dart';
 
 class VoxFinanceApp extends StatelessWidget {
   const VoxFinanceApp({super.key});
@@ -52,9 +55,12 @@ class VoxFinanceApp extends StatelessWidget {
       future: _intlFuture,
       builder: (context, snap) {
         if (snap.connectionState != ConnectionState.done) {
-          return const MaterialApp(
+          return MaterialApp(
             debugShowCheckedModeBanner: false,
-            home: Scaffold(body: Center(child: CircularProgressIndicator())),
+            theme: AppTheme.lightTheme,
+            darkTheme: AppTheme.darkTheme,
+            themeMode: themeController.themeMode,
+            home: const VoxLoading(mensagem: 'Carregando seus dados...'),
           );
         }
 
@@ -82,6 +88,7 @@ class VoxFinanceApp extends StatelessWidget {
       '/login': (_) => const LoginUnificadoPage(),
       '/': (_) => const HomeDashboardPage(),
       '/lancamentos': (_) => const HomePage(),
+      HomeConfigPage.routeName: (_) => const HomeConfigPage(),
 
       '/categorias-personalizadas': (_) => const CategoriasPersonalizadasPage(),
       SubcategoriasPersonalizadasPage.routeName: (_) =>
@@ -119,6 +126,7 @@ class VoxFinanceApp extends StatelessWidget {
       IaChatPage.routeName: (_) => IaChatPage(
             drawer: AppDrawer(currentRoute: IaChatPage.routeName),
           ),
+      '/limpar-historico': (_) => const ZerarBancaPage(),
     };
   }
 }

@@ -29,6 +29,8 @@ import 'package:vox_finance/ui/pages/home/widgets/resumo_gastos_dia_bottom_sheet
 import 'home_ocr.dart';
 import 'home_voice.dart';
 import 'package:vox_finance/ui/core/layout/list_scroll_padding.dart';
+import 'package:vox_finance/ui/core/layout/rolagem_esconde_fab.dart';
+import 'package:vox_finance/ui/widgets/pegador_folha.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -350,7 +352,7 @@ class _HomePageState extends State<HomePage> {
     }
 
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Fatura(s) gerada(s) com sucesso.')),
+      const SnackBar(content: Text('Geração de faturas concluída.')),
     );
 
     await _carregarDoBanco();
@@ -574,6 +576,7 @@ class _HomePageState extends State<HomePage> {
 
     await showModalBottomSheet(
       context: context,
+      showDragHandle: true,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
@@ -696,131 +699,135 @@ class _HomePageState extends State<HomePage> {
             ? _currency.format(_totalPagamentoFaturaDia)
             : '';
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('VoxFinance'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.payments),
-            onPressed: _abrirLancamentosFuturos,
-            tooltip: 'Lançamentos futuros',
-          ),
-          IconButton(
-            icon: const Icon(Icons.mic),
-            onPressed: _onMicPressed,
-            tooltip: 'Lançar por voz',
-          ),
-          IconButton(
-            icon: const Icon(Icons.camera_alt),
-            onPressed: _scannerComprovante,
-            tooltip: 'Lançar via comprovante',
-          ),
-        ],
-      ),
-      drawer: const AppDrawer(currentRoute: '/lancamentos'),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _onAddLancamento,
-        child: const Icon(Icons.add),
-      ),
-      body: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          children: [
-            // Botão "Gerar fatura dos cartões" removido:
-            // o fluxo agora é feito na manutenção de faturas.
-            ResumoDiaCard(
-              ehHoje: ehHoje,
-              dataFormatada: dataFormatada,
-              despesaDoDiaFormatado: _currency.format(_totalGastoDiaDemais),
-              comprasParceladasFormatado:
-                  _currency.format(_totalGastoDiaParcelado),
-              receitaDoDiaFormatado: _currency.format(totalReceitasComRenda),
-              totalDoDiaFormatado: _currency.format(saldoDoDia),
-              saldoDoDiaNaoNegativo: saldoDoDia >= 0,
-              rendaDiariaFormatada: rendaDiariaFormatada,
-              totalPagamentoFaturaFormatado: totalPagamentoFaturaFormatado,
-              onDiaAnterior: _diaAnterior,
-              onProximoDia: _proximoDia,
-              onSelecionarData: _selecionarDataNoCalendario,
-              onTapDespesaDoDia: () =>
-                  _mostrarDetalheResumo(FiltroDetalheResumoHome.despesaAvulsas),
-              onTapComprasParceladas: () => _mostrarDetalheResumo(
-                FiltroDetalheResumoHome.comprasParceladas,
-              ),
-              onTapReceitaNoDia: () =>
-                  _mostrarDetalheResumo(FiltroDetalheResumoHome.receitasLancadas),
-              onTapTotalDoDia: () =>
-                  _mostrarDetalheResumo(FiltroDetalheResumoHome.todosGastos),
+    return RolagemEscondeFab(
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('VoxFinance'),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.payments),
+              onPressed: _abrirLancamentosFuturos,
+              tooltip: 'Lançamentos futuros',
             ),
-            const SizedBox(height: 16),
-            Expanded(
-              child: LancamentoList(
-                lancamentos: lancamentosDia,
-                currency: _currency,
-                dateHoraFormat: _dateHoraFormat,
-                onEditar: (l) => _abrirFormLancamento(existente: l),
-                onExcluir: _excluirLancamento,
-                onPagar: _pagarLancamento,
-                onVerItensFatura: _verItensFatura,
-              ),
+            IconButton(
+              icon: const Icon(Icons.mic),
+              onPressed: _onMicPressed,
+              tooltip: 'Lançar por voz',
             ),
-            if (fechamentoNoDiaSelecionado &&
-                _cartoesFechandoSemFatura.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Material(
-                  color: Theme.of(context)
-                      .colorScheme
-                      .primaryContainer
-                      .withOpacity(0.35),
-                  borderRadius: BorderRadius.circular(10),
-                  child: InkWell(
+            IconButton(
+              icon: const Icon(Icons.camera_alt),
+              onPressed: _scannerComprovante,
+              tooltip: 'Lançar via comprovante',
+            ),
+          ],
+        ),
+        drawer: const AppDrawer(currentRoute: '/lancamentos'),
+        floatingActionButton: FabOcultavel(
+          child: FloatingActionButton(
+            onPressed: _onAddLancamento,
+            child: const Icon(Icons.add),
+          ),
+        ),
+        body: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            children: [
+              // Botão "Gerar fatura dos cartões" removido:
+              // o fluxo agora é feito na manutenção de faturas.
+              ResumoDiaCard(
+                ehHoje: ehHoje,
+                dataFormatada: dataFormatada,
+                despesaDoDiaFormatado: _currency.format(_totalGastoDiaDemais),
+                comprasParceladasFormatado:
+                    _currency.format(_totalGastoDiaParcelado),
+                receitaDoDiaFormatado: _currency.format(totalReceitasComRenda),
+                totalDoDiaFormatado: _currency.format(saldoDoDia),
+                saldoDoDiaNaoNegativo: saldoDoDia >= 0,
+                rendaDiariaFormatada: rendaDiariaFormatada,
+                totalPagamentoFaturaFormatado: totalPagamentoFaturaFormatado,
+                onDiaAnterior: _diaAnterior,
+                onProximoDia: _proximoDia,
+                onSelecionarData: _selecionarDataNoCalendario,
+                onTapDespesaDoDia: () =>
+                    _mostrarDetalheResumo(FiltroDetalheResumoHome.despesaAvulsas),
+                onTapComprasParceladas: () => _mostrarDetalheResumo(
+                  FiltroDetalheResumoHome.comprasParceladas,
+                ),
+                onTapReceitaNoDia: () =>
+                    _mostrarDetalheResumo(FiltroDetalheResumoHome.receitasLancadas),
+                onTapTotalDoDia: () =>
+                    _mostrarDetalheResumo(FiltroDetalheResumoHome.todosGastos),
+              ),
+              const SizedBox(height: 16),
+              Expanded(
+                child: LancamentoList(
+                  lancamentos: lancamentosDia,
+                  currency: _currency,
+                  dateHoraFormat: _dateHoraFormat,
+                  onEditar: (l) => _abrirFormLancamento(existente: l),
+                  onExcluir: _excluirLancamento,
+                  onPagar: _pagarLancamento,
+                  onVerItensFatura: _verItensFatura,
+                ),
+              ),
+              if (fechamentoNoDiaSelecionado &&
+                  _cartoesFechandoSemFatura.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Material(
+                    color: Theme.of(context)
+                        .colorScheme
+                        .primaryContainer
+                        .withOpacity(0.35),
                     borderRadius: BorderRadius.circular(10),
-                    onTap: () =>
-                        Navigator.pushNamed(context, '/faturas-salvas'),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 8,
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.receipt_long_outlined,
-                            size: 18,
-                            color: Theme.of(context).colorScheme.primary,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              _cartoesFechandoSemFatura.length == 1
-                                  ? 'Fechamento hoje: ${_cartoesFechandoSemFatura.first.descricao}'
-                                  : 'Fechamento hoje: ${_cartoesFechandoSemFatura.map((c) => c.descricao).join(', ')}',
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                          Text(
-                            'Abrir',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(10),
+                      onTap: () =>
+                          Navigator.pushNamed(context, '/faturas-salvas'),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 8,
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.receipt_long_outlined,
+                              size: 18,
                               color: Theme.of(context).colorScheme.primary,
                             ),
-                          ),
-                        ],
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                _cartoesFechandoSemFatura.length == 1
+                                    ? 'Fechamento hoje: ${_cartoesFechandoSemFatura.first.descricao}'
+                                    : 'Fechamento hoje: ${_cartoesFechandoSemFatura.map((c) => c.descricao).join(', ')}',
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            Text(
+                              'Abrir',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: Theme.of(context).colorScheme.primary,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
-      ),
+    ),
     );
   }
 
@@ -1019,27 +1026,28 @@ class _HomePageState extends State<HomePage> {
                         const SizedBox(height: 4),
                         Text(
                           _dateHoraFormat.format(lanc.dataHora),
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
-                            color: Colors.black54,
+                            color: Theme.of(context).colorScheme.onSurfaceVariant,
                           ),
                         ),
                         const SizedBox(height: 4),
                         Text(
                           'Forma de pagamento: '
                           '${lanc.formaPagamento.label.toUpperCase()}',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 11,
-                            color: Colors.grey,
+                            color: Theme.of(context).colorScheme.onSurfaceVariant,
                           ),
                         ),
                         if (linhaGrupo != null) ...[
                           const SizedBox(height: 2),
                           Text(
                             linhaGrupo,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 11,
-                              color: Colors.grey,
+                              color:
+                                  Theme.of(context).colorScheme.onSurfaceVariant,
                             ),
                           ),
                         ],
@@ -1050,10 +1058,10 @@ class _HomePageState extends State<HomePage> {
                   Text(
                     _currency.format(lanc.valor),
                     textAlign: TextAlign.right,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
-                      color: Colors.black87,
+                      color: Theme.of(context).colorScheme.onSurface,
                     ),
                   ),
                 ],
@@ -1077,17 +1085,7 @@ class _HomePageState extends State<HomePage> {
                 ),
                 child: Column(
                   children: [
-                  const SizedBox(height: 8),
-                  // “pegador” em cima
-                  Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: Colors.grey.shade400,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
+                  const PegadorFolha(),
                   Text(
                     itens.length == 1
                         ? 'Lançamento vinculado'

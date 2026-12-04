@@ -13,6 +13,7 @@ import 'package:vox_finance/ui/pages/integracao/fatura_api_detalhe_page.dart';
 import 'package:vox_finance/ui/widgets/app_drawer.dart';
 import 'package:vox_finance/ui/pages/faturas_salvas/fatura_salva_detalhe_page.dart';
 import 'package:vox_finance/ui/core/layout/list_scroll_padding.dart';
+import 'package:vox_finance/ui/core/utils/plural.dart';
 
 /// Faturas por cartão cadastrado e período (código de integração no cartão).
 class FaturasCartaoPage extends StatefulWidget {
@@ -232,7 +233,7 @@ class _FaturasCartaoPageState extends State<FaturasCartaoPage> {
                       if (_qtdCartoesSemCodigo > 0) ...[
                         const SizedBox(height: 12),
                         Text(
-                          'Há $_qtdCartoesSemCodigo cartão(ões) sem esse código.',
+                          'Há ${contar(_qtdCartoesSemCodigo, 'cartão', 'cartões')} sem esse código.',
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 13,

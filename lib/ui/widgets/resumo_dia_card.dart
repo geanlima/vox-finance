@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'package:vox_finance/ui/core/theme/app_theme.dart';
+
 /// Tamanho e peso únicos para todos os valores (totalizadores) do card.
 TextStyle _estiloValorMonetario(Color cor) => TextStyle(
       fontSize: 16,
@@ -71,12 +73,18 @@ class ResumoDiaCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final corSaldo =
-        saldoDoDiaNaoNegativo ? Colors.green.shade700 : Colors.deepOrange.shade800;
+    final cs = theme.colorScheme;
+    final vox = VoxCores.of(context);
+    // O total do dia é um saldo calculado, não uma entrada nem um atraso:
+    // fica neutro. Antes era verde quando positivo e laranja-escuro quando
+    // negativo — e com `R$ 0,00` nas despesas, a tela inteira piscava em
+    // vermelho num dia em que nada foi gasto.
+    final corSaldo = cs.onSurface;
 
     return Card(
-      elevation: 2,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      // Sem estilo local: vem do `cardTheme`. Este card ficava com sombra e
+      // raio 12 logo acima da lista de lançamentos, que usava outro raio —
+      // dois cards diferentes na mesma tela.
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         child: Column(
@@ -99,7 +107,7 @@ class ResumoDiaCard extends StatelessWidget {
                           ehHoje ? 'Hoje' : 'Dia selecionado',
                           style: TextStyle(
                             fontSize: 12,
-                            color: Colors.grey.shade700,
+                            color: Theme.of(context).colorScheme.onSurfaceVariant,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -129,10 +137,12 @@ class ResumoDiaCard extends StatelessWidget {
             ),
             const SizedBox(height: 10),
 
+            // Despesa não é erro: gastar é o que um app de finanças registra o
+            // dia inteiro. Só receita tem cor aqui.
             _LinhaValor(
               label: 'Despesa do Dia',
               valorFormatado: despesaDoDiaFormatado,
-              corValor: Colors.redAccent,
+              corValor: cs.onSurface,
               icone: Icons.arrow_downward,
               onTap: onTapDespesaDoDia,
             ),
@@ -140,7 +150,7 @@ class ResumoDiaCard extends StatelessWidget {
             _LinhaValor(
               label: 'Compras Parceladas',
               valorFormatado: comprasParceladasFormatado,
-              corValor: Colors.redAccent.shade200,
+              corValor: cs.onSurface,
               icone: Icons.credit_card,
               onTap: onTapComprasParceladas,
             ),
@@ -148,7 +158,7 @@ class ResumoDiaCard extends StatelessWidget {
             _LinhaValor(
               label: 'Receita no Dia',
               valorFormatado: receitaDoDiaFormatado,
-              corValor: Colors.green,
+              corValor: vox.receita,
               icone: Icons.arrow_upward,
               onTap: onTapReceitaNoDia,
             ),
@@ -160,14 +170,15 @@ class ResumoDiaCard extends StatelessWidget {
                 alignment: Alignment.centerRight,
                 child: Text(
                   'Inclui renda diária: $rendaDiariaFormatada',
-                  style: TextStyle(fontSize: 12, color: Colors.green.shade700),
+                  style: theme.textTheme.bodySmall
+                      ?.copyWith(color: cs.onSurfaceVariant),
                 ),
               ),
             ],
 
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 10),
-              child: Divider(height: 1, color: Colors.grey.shade400),
+              child: const Divider(height: 1),
             ),
 
             InkWell(
@@ -207,16 +218,14 @@ class ResumoDiaCard extends StatelessWidget {
               const SizedBox(height: 8),
               Text.rich(
                 TextSpan(
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: Colors.black87,
-                    fontWeight: FontWeight.w600,
-                  ),
+                  style: theme.textTheme.bodySmall
+                      ?.copyWith(color: cs.onSurfaceVariant),
                   children: [
                     const TextSpan(text: 'Pagamento de fatura: '),
                     TextSpan(
+                      // Pagar a fatura é uma despesa normal, não um alarme.
                       text: totalPagamentoFaturaFormatado,
-                      style: _estiloValorMonetario(Colors.red),
+                      style: _estiloValorMonetario(cs.onSurface),
                     ),
                   ],
                 ),

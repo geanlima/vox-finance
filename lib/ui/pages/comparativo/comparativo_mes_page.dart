@@ -15,6 +15,7 @@ import 'package:vox_finance/ui/data/modules/categorias/categoria_personalizada_r
 import 'package:vox_finance/ui/data/models/subcategoria_personalizada.dart';
 import 'package:vox_finance/ui/data/modules/categorias/subcategoria_personalizada_repository.dart';
 import 'package:vox_finance/ui/core/layout/list_scroll_padding.dart';
+import 'package:vox_finance/ui/widgets/pegador_folha.dart';
 
 enum TipoComparativoMes { categoria, formaPagamento }
 
@@ -513,17 +514,8 @@ class _ComparativoMesPageState extends State<ComparativoMesPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    const PegadorFolha(),
                   const SizedBox(height: 8),
-                  Center(
-                    child: Container(
-                      width: 40,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: Colors.grey.shade400,
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                    ),
-                  ),
                   const SizedBox(height: 12),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -540,7 +532,7 @@ class _ComparativoMesPageState extends State<ComparativoMesPage> {
                         Text(
                           header,
                           style: tema.textTheme.bodySmall?.copyWith(
-                            color: Colors.grey[600],
+                            color: Theme.of(context).colorScheme.onSurfaceVariant,
                           ),
                         ),
                         const SizedBox(height: 12),
@@ -719,10 +711,6 @@ class _ComparativoMesPageState extends State<ComparativoMesPage> {
 
             // ===== FILTROS (COMPACTO) =====
             Card(
-              elevation: 0.5,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-              ),
               child: Theme(
                 data: tema.copyWith(dividerColor: Colors.transparent),
                 child: ExpansionTile(
@@ -924,10 +912,6 @@ class _ComparativoMesPageState extends State<ComparativoMesPage> {
               SizedBox(
                 height: chartHeight,
                 child: Card(
-                  elevation: 1,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
                   child: InkWell(
                     borderRadius: BorderRadius.circular(16),
                     onTap: _mostrarDetalhamentoSemanal,
@@ -979,7 +963,7 @@ class _ComparativoMesPageState extends State<ComparativoMesPage> {
               Text(
                 labelBase,
                 style: tema.textTheme.bodySmall?.copyWith(
-                  color: Colors.grey[600],
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
               ),
             ],

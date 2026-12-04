@@ -269,7 +269,6 @@ class _FaturasSalvasPageState extends State<FaturasSalvasPage> {
                                       return Card(
                                         margin:
                                             const EdgeInsets.only(bottom: 10),
-                                        elevation: 0,
                                         color: cs.surface,
                                         shape: RoundedRectangleBorder(
                                           borderRadius: BorderRadius.circular(
@@ -383,7 +382,7 @@ class _FaturasSalvasPageState extends State<FaturasSalvasPage> {
                                                           FontWeight.w900,
                                                       fontSize: 16,
                                                       color: f.pago == true
-                                                          ? Colors.green
+                                                          ? Theme.of(context).colorScheme.primary
                                                           : (f.pago == false
                                                               ? cs.error
                                                               : cs.primary),

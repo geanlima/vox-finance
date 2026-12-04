@@ -6,6 +6,7 @@ import 'package:vox_finance/ui/data/modules/contas_bancarias/conta_bancaria_repo
 import 'package:vox_finance/ui/widgets/app_drawer.dart';
 import 'package:vox_finance/ui/data/models/conta_bancaria.dart';
 import 'package:vox_finance/ui/core/layout/list_scroll_padding.dart';
+import 'package:vox_finance/ui/widgets/vox_empty_state.dart';
 
 class ContasPage extends StatefulWidget {
   const ContasPage({super.key});
@@ -49,6 +50,7 @@ class _ContasPageState extends State<ContasPage> {
     bool ativa = existente?.ativa ?? true;
 
     await showModalBottomSheet(
+      showDragHandle: true,
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
@@ -88,18 +90,6 @@ class _ContasPageState extends State<ContasPage> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 // "pegador"
-                                Center(
-                                  child: Container(
-                                    width: 50,
-                                    height: 4,
-                                    margin: const EdgeInsets.only(bottom: 12),
-                                    decoration: BoxDecoration(
-                                      color: Colors.grey.shade400,
-                                      borderRadius: BorderRadius.circular(999),
-                                    ),
-                                  ),
-                                ),
-
                                 Row(
                                   children: [
                                     Icon(
@@ -329,7 +319,15 @@ class _ContasPageState extends State<ContasPage> {
       ),
       body:
           _contas.isEmpty
-              ? const Center(child: Text('Nenhuma conta cadastrada ainda.'))
+              ? VoxEmptyState(
+                  icone: Icons.account_balance_outlined,
+                  titulo: 'Nenhuma conta bancária',
+                  descricao:
+                      'Cadastre suas contas para dizer de onde sai cada '
+                      'pagamento e acompanhar o saldo de cada uma.',
+                  rotuloAcao: 'Cadastrar conta',
+                  onAcao: _abrirForm,
+                )
               : ListView.separated(
                 padding: listViewPaddingWithBottomInset(context, const EdgeInsets.all(16)),
                 itemCount: _contas.length,
@@ -341,7 +339,7 @@ class _ContasPageState extends State<ContasPage> {
                     child: ListTile(
                       leading: Icon(
                         Icons.account_balance,
-                        color: c.ativa ? Colors.green : Colors.grey,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                       title: Text(c.descricao),
                       subtitle: Text(

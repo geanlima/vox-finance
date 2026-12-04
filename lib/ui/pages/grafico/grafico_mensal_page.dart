@@ -7,6 +7,7 @@ import 'package:vox_finance/ui/core/enum/tipo_grafico.dart';
 import 'package:vox_finance/ui/core/service/grafico_preferencia_service.dart';
 import 'package:vox_finance/ui/core/service/relatorio_service.dart';
 import 'package:vox_finance/ui/data/models/lancamento.dart'; // TipoMovimento
+import 'package:vox_finance/ui/widgets/vox_empty_state.dart';
 
 class GraficoMensalPage extends StatefulWidget {
   const GraficoMensalPage({super.key});
@@ -184,7 +185,12 @@ class _GraficoMensalPageState extends State<GraficoMensalPage> {
 
   Widget _graficoLinha() {
     if (_dadosMes.isEmpty)
-      return const Center(child: Text('Sem dados no ano.'));
+      return const VoxEmptyState(
+        compacto: true,
+        icone: Icons.show_chart,
+        titulo: 'Sem dados no ano',
+        descricao: 'Nenhum lançamento no ano escolhido.',
+      );
 
     return LineChart(
       LineChartData(
@@ -223,7 +229,12 @@ class _GraficoMensalPageState extends State<GraficoMensalPage> {
 
   Widget _graficoBarra() {
     if (_dadosMes.isEmpty)
-      return const Center(child: Text('Sem dados no ano.'));
+      return const VoxEmptyState(
+        compacto: true,
+        icone: Icons.show_chart,
+        titulo: 'Sem dados no ano',
+        descricao: 'Nenhum lançamento no ano escolhido.',
+      );
 
     return BarChart(
       BarChartData(
@@ -264,7 +275,12 @@ class _GraficoMensalPageState extends State<GraficoMensalPage> {
     final total = _dadosCategoria.values.fold<double>(0, (a, b) => a + b);
 
     if (total <= 0) {
-      return const Center(child: Text('Sem dados no mês.'));
+      return const VoxEmptyState(
+        compacto: true,
+        icone: Icons.show_chart,
+        titulo: 'Sem dados no mês',
+        descricao: 'Nenhum lançamento no mês escolhido.',
+      );
     }
 
     final entries =
@@ -316,7 +332,12 @@ class _GraficoMensalPageState extends State<GraficoMensalPage> {
 
   Widget _graficoHistograma() {
     if (_dadosHistograma.isEmpty) {
-      return const Center(child: Text('Sem dados no mês.'));
+      return const VoxEmptyState(
+        compacto: true,
+        icone: Icons.show_chart,
+        titulo: 'Sem dados no mês',
+        descricao: 'Nenhum lançamento no mês escolhido.',
+      );
     }
 
     final labels = _dadosHistograma.keys.toList();

@@ -6,6 +6,7 @@ import 'package:vox_finance/ui/core/layout/list_scroll_padding.dart';
 import 'package:vox_finance/ui/data/modules/investimentos/cdi/investimento_cdi_rendimentos_repository.dart';
 import 'package:vox_finance/ui/data/modules/investimentos/cdi/investimento_cdi_movimentos_repository.dart';
 import 'package:vox_finance/ui/data/modules/lancamentos/lancamento_repository.dart';
+import 'package:vox_finance/ui/widgets/vox_empty_state.dart';
 
 class CdiMovimentacoesPage extends StatefulWidget {
   final int idCarteira;
@@ -147,7 +148,12 @@ class _CdiMovimentacoesPageState extends State<CdiMovimentacoesPage> {
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _itens.isEmpty
-              ? const Center(child: Text('Nenhuma movimentação encontrada.'))
+              ? const VoxEmptyState(
+                  icone: Icons.swap_vert,
+                  titulo: 'Nenhuma movimentação',
+                  descricao: 'Aportes e resgates desta carteira aparecem '
+                      'aqui assim que forem lançados.',
+                )
               : ListView(
                   padding: listViewPaddingWithBottomInset(
                     context,
@@ -228,7 +234,7 @@ class _CdiMovimentacoesPageState extends State<CdiMovimentacoesPage> {
                   _currency.format(e.valor),
                   style: TextStyle(
                     fontWeight: FontWeight.w900,
-                    color: e.valor < 0 ? Colors.red.shade700 : null,
+                    color: null,
                   ),
                 ),
                 if (saldoApos != null) ...[

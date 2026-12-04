@@ -193,6 +193,9 @@ class _ParcelamentosPageState extends State<ParcelamentosPage> {
               decoration: InputDecoration(
                 hintText: 'Buscar por descrição (ex: bateria)',
                 border: InputBorder.none,
+                // Ver a nota em contas_pagar_page: sem isto o `filled: true`
+                // do tema desenha uma caixa dentro da caixa.
+                filled: false,
                 isDense: true,
                 hintStyle: TextStyle(color: cs.onSurfaceVariant),
               ),
@@ -319,7 +322,6 @@ class _ParcelamentosPageState extends State<ParcelamentosPage> {
     double pct,
   ) {
     return Card(
-      elevation: 0,
       color: cs.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
@@ -756,6 +758,7 @@ class _ParcelamentosPageState extends State<ParcelamentosPage> {
 
     if (!context.mounted) return;
     await showModalBottomSheet<void>(
+      showDragHandle: true,
       context: context,
       isScrollControlled: true,
       builder: (ctx) {
@@ -917,6 +920,7 @@ class _ParcelamentosPageState extends State<ParcelamentosPage> {
     final date = DateFormat('dd/MM/yyyy');
 
     await showModalBottomSheet<void>(
+      showDragHandle: true,
       context: context,
       isScrollControlled: true,
       builder: (ctx) {
@@ -1083,7 +1087,6 @@ class _ParcelamentosPageState extends State<ParcelamentosPage> {
               children: [
                 Card(
                   margin: const EdgeInsets.fromLTRB(16, 16, 16, 10),
-                  elevation: 0,
                   color: cs.surfaceContainerHighest,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),

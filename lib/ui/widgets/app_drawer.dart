@@ -4,7 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart' as fb;
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:vox_finance/ui/core/layout/list_scroll_padding.dart';
+import 'package:vox_finance/sync/sync.dart';
 import 'package:vox_finance/ui/core/nav/app_navigator.dart';
 import 'package:vox_finance/ui/core/service/firebase_auth_service.dart';
 import 'package:vox_finance/ui/core/service/app_version_service.dart';
@@ -29,6 +29,7 @@ import 'package:vox_finance/ui/pages/planejamentos/planejamentos_despesa_list_pa
 import 'package:vox_finance/ui/pages/pessoas_me_devem/pessoas_me_devem_page.dart';
 import 'package:vox_finance/ui/pages/comparativo/comparativo_ganhos_gastos_page.dart';
 import 'package:vox_finance/v2/presentation/pages/ia_chat/ia_chat_page.dart';
+import 'package:vox_finance/ui/core/utils/plural.dart';
 
 class AppDrawer extends StatefulWidget {
   final String currentRoute;
@@ -106,6 +107,25 @@ class _AppDrawerState extends State<AppDrawer> {
     await AppNavigator.goToGateClearingStack();
   }
 
+  /// Dispara uma rodada de sync e conta o que aconteceu.
+  ///
+  /// So existe em build com `--dart-define=VOX_SYNC_API`. O sync nao roda
+  /// sozinho ainda: quando rodar, sera na volta do background e depois de
+  /// gravar algo, nao por este botao.
+  Future<void> _sincronizar() async {
+    _snack('Sincronizando...');
+    final r = await Sync.agora();
+    if (!mounted) return;
+
+    if (!r.ok) {
+      _snack('Sync falhou: ${r.erro!.mensagem}');
+      return;
+    }
+    _snack('Sync ok -- subiu ${r.subiu}, baixou ${r.baixou}'
+        '${r.conflitos > 0 ? ', ${contar(r.conflitos, 'conflito', 'conflitos')}' : ''}'
+        '${r.naFila > 0 ? ', ${r.naFila} esperando pai' : ''}');
+  }
+
   void _snack(String msg) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
@@ -166,17 +186,37 @@ class _AppDrawerState extends State<AppDrawer> {
     return '${partes.first.characters.first.toUpperCase()}${partes.last.characters.first.toUpperCase()}';
   }
 
+  /// A pílula de seleção do M3: raio 28, recuada 12dp das bordas do drawer.
+  ///
+  /// Antes a seleção era um retângulo que sangrava até a borda direita, o que
+  /// é Material 2. O recuo é o que faz a pílula ler como "este item", e não
+  /// "esta faixa da tela".
+  static const EdgeInsets _recuoPilula = EdgeInsets.symmetric(horizontal: 12);
+  static const ShapeBorder _pilula = StadiumBorder();
+
   Widget _treeGroup({
     required IconData icon,
     required String title,
     required List<Widget> children,
   }) {
     final cs = Theme.of(context).colorScheme;
-    return ExpansionTile(
-      leading: Icon(icon, color: cs.onBackground.withOpacity(0.75)),
-      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
-      childrenPadding: const EdgeInsets.only(left: 18),
-      children: children,
+    final tt = Theme.of(context).textTheme;
+    return Padding(
+      padding: _recuoPilula,
+      child: ExpansionTile(
+        leading: Icon(icon, color: cs.onSurfaceVariant),
+        title: Text(title, style: tt.labelLarge),
+        // Sem as bordas padrão do ExpansionTile: eram duas linhas full-width
+        // em volta de cada grupo aberto, puro ruído de Material 2. Quem separa
+        // os grupos agora é o espaço.
+        shape: const Border(),
+        collapsedShape: const Border(),
+        tilePadding: const EdgeInsets.symmetric(horizontal: 16),
+        childrenPadding: const EdgeInsets.only(left: 16),
+        iconColor: cs.onSurfaceVariant,
+        collapsedIconColor: cs.onSurfaceVariant,
+        children: children,
+      ),
     );
   }
 
@@ -185,25 +225,23 @@ class _AppDrawerState extends State<AppDrawer> {
     required String title,
     required String route,
   }) {
-    final selected = ModalRoute.of(context)?.settings.name == route;
+    // `widget.currentRoute`, e não o `ModalRoute`: toda tela já passa a
+    // própria rota ao construir o drawer, e no primeiro boot o `ModalRoute`
+    // ainda é `/gate` — então nada aparecia marcado até o usuário navegar
+    // pelo menos uma vez. O parâmetro já existia e estava sem uso.
+    final selected = widget.currentRoute == route;
     final cs = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
+    final cor = selected ? cs.onSecondaryContainer : cs.onSurfaceVariant;
 
     return ListTile(
-      dense: true,
-      leading: Icon(
-        icon,
-        size: 20,
-        color: selected ? cs.primary : cs.onBackground.withOpacity(0.7),
-      ),
-      title: Text(
-        title,
-        style: TextStyle(
-          color: selected ? cs.primary : cs.onBackground.withOpacity(0.85),
-          fontWeight: selected ? FontWeight.w700 : FontWeight.normal,
-        ),
-      ),
+      shape: _pilula,
+      visualDensity: VisualDensity.compact,
+      minLeadingWidth: 24,
+      leading: Icon(icon, size: 20, color: cor),
+      title: Text(title, style: tt.bodyMedium?.copyWith(color: cor)),
       selected: selected,
-      selectedTileColor: cs.primary.withOpacity(0.08),
+      selectedTileColor: cs.secondaryContainer,
       onTap: () => _go(route),
     );
   }
@@ -213,30 +251,30 @@ class _AppDrawerState extends State<AppDrawer> {
     required String label,
     required String route,
   }) {
-    final selected = ModalRoute.of(context)?.settings.name == route;
+    // Ver a nota em `_subItem`: a seleção vem de `widget.currentRoute`.
+    final selected = widget.currentRoute == route;
     final cs = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
+    final cor = selected ? cs.onSecondaryContainer : cs.onSurfaceVariant;
 
-    return ListTile(
-      leading: Icon(
-        icon,
-        color: selected ? cs.primary : cs.onBackground.withOpacity(0.7),
+    return Padding(
+      padding: _recuoPilula,
+      child: ListTile(
+        shape: _pilula,
+        visualDensity: VisualDensity.compact,
+        leading: Icon(icon, color: cor),
+        title: Text(label, style: tt.labelLarge?.copyWith(color: cor)),
+        selected: selected,
+        selectedTileColor: cs.secondaryContainer,
+        onTap: () => _go(route),
       ),
-      title: Text(
-        label,
-        style: TextStyle(
-          color: selected ? cs.primary : cs.onBackground.withOpacity(0.85),
-          fontWeight: selected ? FontWeight.bold : FontWeight.normal,
-        ),
-      ),
-      selected: selected,
-      selectedTileColor: cs.primary.withOpacity(0.08),
-      onTap: () => _go(route),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
 
     String nome = 'Bem-vindo';
     String email = 'Faça login';
@@ -263,27 +301,35 @@ class _AppDrawerState extends State<AppDrawer> {
 
     return Drawer(
       child: SafeArea(
-        child: ListView(
-          padding: EdgeInsets.only(bottom: listExtraScrollEndPadding()),
+        // Column + Expanded, e não uma ListView só: o "Sair" ficava no fim da
+        // lista rolável e, com ~30 rotas acima dele, nunca aparecia sem rolar
+        // até o fim — no print ele estava literalmente cortado pela borda da
+        // tela. Agora é rodapé fixo.
+        child: Column(
           children: [
-            DrawerHeader(
-              decoration: BoxDecoration(color: cs.primary),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.only(bottom: 8),
+          children: [
+            // Era um `DrawerHeader`, que tem altura fixa de 160dp e encosta o
+            // conteúdo embaixo — daí a faixa de verde vazia acima do avatar.
+            // Aqui a altura é a do conteúdo, e o cabeçalho fica na cor da
+            // superfície: no M3 a cor cheia é da ação, não do topo.
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
               child: Row(
                 children: [
                   CircleAvatar(
-                    radius: 26,
-                    backgroundColor: cs.onPrimary.withOpacity(0.1),
-                    child:
-                        iniciais.isEmpty
-                            ? Icon(Icons.person, color: cs.onPrimary, size: 28)
-                            : Text(
-                              iniciais,
-                              style: TextStyle(
-                                color: cs.onPrimary,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 20,
-                              ),
-                            ),
+                    radius: 22,
+                    backgroundColor: cs.primaryContainer,
+                    child: iniciais.isEmpty
+                        ? Icon(Icons.person_outline,
+                            color: cs.onPrimaryContainer, size: 24)
+                        : Text(
+                            iniciais,
+                            style: tt.titleMedium
+                                ?.copyWith(color: cs.onPrimaryContainer),
+                          ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -295,21 +341,14 @@ class _AppDrawerState extends State<AppDrawer> {
                           nome,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                            color: cs.onPrimary,
-                          ),
+                          style: tt.titleSmall,
                         ),
-                        const SizedBox(height: 4),
                         Text(
                           email,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: cs.onPrimary.withOpacity(0.8),
-                          ),
+                          style: tt.bodySmall
+                              ?.copyWith(color: cs.onSurfaceVariant),
                         ),
                       ],
                     ),
@@ -320,21 +359,21 @@ class _AppDrawerState extends State<AppDrawer> {
 
             _menuItem(icon: Icons.home_outlined, label: 'Home', route: '/'),
             _treeGroup(
-              icon: Icons.how_to_reg,
+              icon: Icons.badge_outlined,
               title: 'Cadastro',
               children: [
                 _subItem(
-                  icon: Icons.account_balance,
+                  icon: Icons.account_balance_outlined,
                   title: 'Contas bancárias',
                   route: '/contas-bancarias',
                 ),
                 _subItem(
-                  icon: Icons.credit_card,
+                  icon: Icons.credit_card_outlined,
                   title: 'Cartão',
                   route: '/cartoes-credito',
                 ),
                 _subItem(
-                  icon: Icons.savings,
+                  icon: Icons.savings_outlined,
                   title: 'Minha renda',
                   route: '/minha-renda',
                 ),
@@ -378,7 +417,7 @@ class _AppDrawerState extends State<AppDrawer> {
               title: 'Movimentação',
               children: [
                 _subItem(
-                  icon: Icons.table_rows,
+                  icon: Icons.table_rows_outlined,
                   title: 'Lançamentos',
                   route: '/lancamentos',
                 ),
@@ -398,7 +437,7 @@ class _AppDrawerState extends State<AppDrawer> {
                   route: '/despesas-fixas',
                 ),
                 _subItem(
-                  icon: Icons.receipt_long,
+                  icon: Icons.request_quote_outlined,
                   title: 'Contas a pagar',
                   route: '/contas-pagar',
                 ),
@@ -441,7 +480,7 @@ class _AppDrawerState extends State<AppDrawer> {
               title: 'Resumo e comparativos',
               children: [
                 _subItem(
-                  icon: Icons.calendar_month,
+                  icon: Icons.calendar_month_outlined,
                   title: 'Resumo (Mensal/Semanal)',
                   route: '/graficos',
                 ),
@@ -472,7 +511,7 @@ class _AppDrawerState extends State<AppDrawer> {
                   route: AssociacaoPage.routeName,
                 ),
                 _subItem(
-                  icon: Icons.receipt_long_outlined,
+                  icon: Icons.cloud_sync_outlined,
                   title: 'Faturas de cartão',
                   route: FaturasCartaoPage.routeName,
                 ),
@@ -502,6 +541,11 @@ class _AppDrawerState extends State<AppDrawer> {
                   title: 'FinTrack IA',
                   route: IaChatPage.routeName,
                 ),
+                _subItem(
+                  icon: Icons.history_toggle_off,
+                  title: 'Limpar histórico',
+                  route: '/limpar-historico',
+                ),
               ],
             ),
             _menuItem(
@@ -510,18 +554,39 @@ class _AppDrawerState extends State<AppDrawer> {
               route: SobrePage.routeName,
             ),
 
-            const Divider(height: 24),
-
-            ListTile(
-              leading: Icon(Icons.logout, color: cs.error),
-              title: Text(
-                'Sair',
-                style: TextStyle(color: cs.error, fontWeight: FontWeight.w500),
+            // Aparece so em build que aponta para um servidor. Sem o
+            // dart-define, o app e exatamente o que era antes.
+            if (Sync.configurado)
+              ListTile(
+                leading: Icon(Icons.sync, color: cs.primary),
+                title: const Text('Sincronizar agora'),
+                subtitle: Text(
+                  Sync.urlApi,
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: cs.onBackground.withOpacity(0.6),
+                  ),
+                ),
+                onTap: _sincronizar,
               ),
-              onTap: _logout,
-            ),
 
-            const SizedBox(height: 8),
+                ],
+              ),
+            ),
+            Divider(height: 1, color: cs.outlineVariant),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              child: ListTile(
+                shape: _pilula,
+                visualDensity: VisualDensity.compact,
+                leading: Icon(Icons.logout, color: cs.error),
+                title: Text(
+                  'Sair',
+                  style: tt.labelLarge?.copyWith(color: cs.error),
+                ),
+                onTap: _logout,
+              ),
+            ),
           ],
         ),
       ),

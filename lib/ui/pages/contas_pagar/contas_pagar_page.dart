@@ -20,6 +20,11 @@ import 'package:vox_finance/ui/core/utils/currency_input_formatter.dart';
 
 import 'conta_pagar_detalhe.dart';
 import 'package:vox_finance/ui/core/layout/list_scroll_padding.dart';
+import 'package:vox_finance/ui/core/utils/plural.dart';
+import 'package:vox_finance/ui/core/layout/rolagem_esconde_fab.dart';
+import 'package:vox_finance/ui/core/theme/app_theme.dart';
+import 'package:vox_finance/ui/widgets/money_text.dart';
+import 'package:vox_finance/ui/widgets/vox_empty_state.dart';
 
 /// Modo ao editar um grupo em [ContasPagarPage]: só dados do grupo ou também quantidade de parcelas.
 enum _ModoEdicaoContasPagar { cabecalho, parcelas }
@@ -113,6 +118,11 @@ class _ContasPagarPageState extends State<ContasPagarPage> {
               decoration: InputDecoration(
                 hintText: 'Buscar por descrição (ex: bateria)',
                 border: InputBorder.none,
+                // O `inputDecorationTheme` global tem `filled: true`, e a
+                // borda removida não tira o preenchimento: sem este `false`
+                // aparece um retângulo cinza *dentro* da caixa de busca, com
+                // a lupa do lado de fora dele.
+                filled: false,
                 isDense: true,
                 hintStyle: TextStyle(color: cs.onSurfaceVariant),
               ),
@@ -140,33 +150,30 @@ class _ContasPagarPageState extends State<ContasPagarPage> {
     bool fullWidth = false,
   }) {
     final cs = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
     return Container(
       width: fullWidth ? double.infinity : null,
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(14),
-        color: color.withOpacity(0.10),
-        border: Border.all(color: color.withOpacity(0.25)),
+        // Um fundo só para os quatro: antes três eram verdes e um laranja,
+        // sem critério — e o verde ficava em cima de uma dívida.
+        color: cs.surfaceContainerHighest,
+        border: Border.all(color: cs.outlineVariant),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            label,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: cs.onSurface.withOpacity(0.85),
-            ),
+            label.toUpperCase(),
+            style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 4),
           Text(
             value,
-            style: TextStyle(
-              fontWeight: FontWeight.w900,
-              fontSize: 16,
-              color: color,
-            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: tt.titleMedium?.copyWith(color: color),
           ),
         ],
       ),
@@ -411,7 +418,7 @@ class _ContasPagarPageState extends State<ContasPagarPage> {
           title: const Text('Excluir contas a pagar'),
           content: Text(
             'Deseja excluir todas as parcelas de "${resumo.descricao}" '
-            '(${resumo.quantidadeParcelas} parcela(s))?\n\n'
+            '(${contar(resumo.quantidadeParcelas, 'parcela', 'parcelas')})?\n\n'
             'Os lançamentos vinculados também serão removidos.',
           ),
           actions: [
@@ -478,6 +485,7 @@ class _ContasPagarPageState extends State<ContasPagarPage> {
     final dateLinha = DateFormat('dd/MM/yyyy');
 
     await showModalBottomSheet<void>(
+      showDragHandle: true,
       context: context,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
@@ -577,6 +585,7 @@ class _ContasPagarPageState extends State<ContasPagarPage> {
     var modoEdicao = _ModoEdicaoContasPagar.cabecalho;
 
     await showModalBottomSheet(
+      showDragHandle: true,
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
@@ -615,18 +624,6 @@ class _ContasPagarPageState extends State<ContasPagarPage> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               // "pegador"
-                              Center(
-                                child: Container(
-                                  width: 50,
-                                  height: 4,
-                                  margin: const EdgeInsets.only(bottom: 12),
-                                  decoration: BoxDecoration(
-                                    color: Colors.grey.shade400,
-                                    borderRadius: BorderRadius.circular(999),
-                                  ),
-                                ),
-                              ),
-
                               Row(
                                 children: [
                                   Icon(
@@ -837,7 +834,7 @@ class _ContasPagarPageState extends State<ContasPagarPage> {
                                     decoration: BoxDecoration(
                                       borderRadius: BorderRadius.circular(8),
                                       border: Border.all(
-                                        color: Colors.grey.shade400,
+                                        color: Theme.of(context).colorScheme.outlineVariant,
                                       ),
                                     ),
                                     child: Row(
@@ -884,7 +881,7 @@ class _ContasPagarPageState extends State<ContasPagarPage> {
                                     decoration: BoxDecoration(
                                       borderRadius: BorderRadius.circular(8),
                                       border: Border.all(
-                                        color: Colors.grey.shade400,
+                                        color: Theme.of(context).colorScheme.outlineVariant,
                                       ),
                                     ),
                                     child: Row(
@@ -932,7 +929,7 @@ class _ContasPagarPageState extends State<ContasPagarPage> {
                                     decoration: BoxDecoration(
                                       borderRadius: BorderRadius.circular(8),
                                       border: Border.all(
-                                        color: Colors.grey.shade400,
+                                        color: Theme.of(context).colorScheme.outlineVariant,
                                       ),
                                     ),
                                     child: Row(
@@ -1127,7 +1124,24 @@ class _ContasPagarPageState extends State<ContasPagarPage> {
       }
 
       if (_resumos.isEmpty) {
-        return const Center(child: Text('Nenhuma conta cadastrada.'));
+        // Com o filtro ligado, "vazio" quer dizer "nada pendente" — que é uma
+        // boa notícia, não uma tela por preencher.
+        if (_mostrarSomentePendentes) {
+          return const VoxEmptyState(
+            icone: Icons.task_alt_outlined,
+            titulo: 'Nada pendente',
+            descricao: 'Nenhuma conta em aberto no momento. Toque no olho, '
+                'na barra de cima, para ver também as já pagas.',
+          );
+        }
+        return VoxEmptyState(
+          icone: Icons.receipt_long_outlined,
+          titulo: 'Nenhuma conta a pagar',
+          descricao: 'Cadastre uma conta, com parcelas ou não, e acompanhe '
+              'aqui o que vence e o que já foi pago.',
+          rotuloAcao: 'Cadastrar conta',
+          onAcao: _abrirForm,
+        );
       }
 
       return ListView.builder(
@@ -1143,7 +1157,7 @@ class _ContasPagarPageState extends State<ContasPagarPage> {
           final theme = Theme.of(context);
           final primary = theme.colorScheme.primary;
           final secondary = theme.colorScheme.secondary;
-          final danger = Colors.red.shade400;
+          final danger = Theme.of(context).colorScheme.error;
 
           return Slidable(
             key: ValueKey(resumo.grupoParcelas),
@@ -1191,39 +1205,42 @@ class _ContasPagarPageState extends State<ContasPagarPage> {
                           ? Icons.payments
                           : Icons.schedule),
                   color: resumo.todasPagas
-                      ? Colors.green
-                      : (vencida ? colors.error : colors.primary),
+                      ? VoxCores.of(context).receita
+                      : (vencida ? colors.error : colors.onSurfaceVariant),
                 ),
                 title: Text(resumo.descricao),
-                isThreeLine: resumo.quantidadeParcelas == 1,
+                // O valor saiu daqui: ele já aparece inteiro no `trailing`.
+                // Antes a mesma quantia era impressa duas vezes na linha
+                // ("Pendente: R$ 93,11" à esquerda e "R$ 93,11" à direita), e
+                // o rótulo "Pendente:" era ruído.
                 subtitle: Text(
-                  resumo.quantidadeParcelas == 1
-                      ? 'Vencimento: ${_dateFormat.format(resumo.primeiroVencimento)}\n'
-                          '${resumo.valorPendente > 0 ? 'Pendente: ${_currency.format(resumo.valorPendente)}' : 'Tudo pago'}'
-                      : (resumo.valorPendente > 0
-                          ? 'Pendente: ${_currency.format(resumo.valorPendente)}'
-                          : 'Tudo pago'),
-                  style: TextStyle(
-                    fontWeight: FontWeight.w600,
-                    color:
-                        resumo.todasPagas
-                            ? Colors.green.shade800
-                            : (vencida ? colors.error : Colors.orange.shade900),
+                  resumo.todasPagas
+                      ? 'Tudo pago'
+                      : '${vencida ? 'Venceu' : 'Vence'} em '
+                          '${_dateFormat.format(resumo.primeiroVencimento)}',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    // "Pendente no prazo" é informação, não alarme: só o
+                    // atraso é vermelho. Antes a mesma palavra saía laranja
+                    // numa linha e vermelho-carmim na seguinte.
+                    color: vencida ? colors.error : colors.onSurfaceVariant,
                   ),
                 ),
                 trailing: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    Text(
-                      _currency.format(resumo.valorTotal),
-                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    MoneyText(
+                      resumo.valorTotal,
+                      sentido: vencida
+                          ? SentidoValor.atrasado
+                          : SentidoValor.neutro,
                     ),
                     if (resumo.quantidadeParcelas > 1)
                       Text(
-                        '(${resumo.quantidadeParcelas}x de '
-                        '${_currency.format(resumo.valorTotal / resumo.quantidadeParcelas)})',
-                        style: const TextStyle(fontSize: 11),
+                        '${resumo.quantidadeParcelas}x de '
+                        '${_currency.format(resumo.valorTotal / resumo.quantidadeParcelas)}',
+                        style: theme.textTheme.bodySmall
+                            ?.copyWith(color: colors.onSurfaceVariant),
                       ),
                   ],
                 ),
@@ -1245,116 +1262,124 @@ class _ContasPagarPageState extends State<ContasPagarPage> {
       );
     }
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Contas a pagar'),
-        actions: [
-          IconButton(
-            icon: Icon(
-              _mostrarSomentePendentes
-                  ? Icons.visibility_off
-                  : Icons.visibility,
-            ),
-            tooltip:
+    return RolagemEscondeFab(
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Contas a pagar'),
+          actions: [
+            IconButton(
+              icon: Icon(
                 _mostrarSomentePendentes
-                    ? 'Mostrar todas'
-                    : 'Mostrar só pendentes',
-            onPressed: () {
-              setState(() {
-                _mostrarSomentePendentes = !_mostrarSomentePendentes;
-              });
-              _carregar();
-            },
+                    ? Icons.visibility_off
+                    : Icons.visibility,
+              ),
+              tooltip:
+                  _mostrarSomentePendentes
+                      ? 'Mostrar todas'
+                      : 'Mostrar só pendentes',
+              onPressed: () {
+                setState(() {
+                  _mostrarSomentePendentes = !_mostrarSomentePendentes;
+                });
+                _carregar();
+              },
+            ),
+          ],
+        ),
+        drawer: const AppDrawer(currentRoute: '/contas-pagar'),
+        floatingActionButton: FabOcultavel(
+          child: FloatingActionButton(
+            onPressed: () => _abrirForm(),
+            child: const Icon(Icons.add),
           ),
-        ],
-      ),
-      drawer: const AppDrawer(currentRoute: '/contas-pagar'),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => _abrirForm(),
-        child: const Icon(Icons.add),
-      ),
-      body: Column(
-        children: [
-          // 🔢 TOTALIZADOR
-          if (!_carregando && _resumos.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
-              child: Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Resumo',
-                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                              fontWeight: FontWeight.w800,
+        ),
+        body: Column(
+          children: [
+            // 🔢 TOTALIZADOR
+            if (!_carregando && _resumos.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+                child: Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Resumo',
+                          style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.w800,
+                              ),
+                        ),
+                        const SizedBox(height: 10),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _totChip(
+                                context,
+                                'Já pago',
+                                _currency.format(_totalPago),
+                                Theme.of(context).colorScheme.onSurface,
+                              ),
                             ),
-                      ),
-                      const SizedBox(height: 10),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _totChip(
-                              context,
-                              'Já pago',
-                              _currency.format(_totalPago),
-                              Colors.green.shade700,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: _totChip(
-                              context,
-                              'Pendente',
-                              _currency.format(_totalPendente),
-                              Colors.orange.shade800,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _totChip(
-                              context,
-                              'Total geral',
-                              _currency.format(_totalGeral),
-                              Theme.of(context).colorScheme.primary,
-                              fullWidth: true,
-                            ),
-                          ),
-                          if (_totalFaturasGeral > 0) ...[
                             const SizedBox(width: 8),
                             Expanded(
                               child: _totChip(
                                 context,
-                                'Faturas cartão',
-                                _currency.format(_totalFaturasGeral),
-                                Theme.of(context).colorScheme.primary,
-                                fullWidth: true,
+                                'Pendente',
+                                _currency.format(_totalPendente),
+                                Theme.of(context).colorScheme.onSurface,
                               ),
                             ),
                           ],
-                        ],
-                      ),
-                    ],
+                        ),
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            Expanded(
+                              // "Total geral" ao lado de um "Faturas cartão"
+                              // maior que ele dava a entender que o total
+                              // estava errado. Os nomes agora dizem que são
+                              // duas contas separadas.
+                              child: _totChip(
+                                context,
+                                'Total de contas',
+                                _currency.format(_totalGeral),
+                                Theme.of(context).colorScheme.onSurface,
+                                fullWidth: true,
+                              ),
+                            ),
+                            if (_totalFaturasGeral > 0) ...[
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: _totChip(
+                                  context,
+                                  'Faturas (à parte)',
+                                  _currency.format(_totalFaturasGeral),
+                                  Theme.of(context).colorScheme.onSurface,
+                                  fullWidth: true,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
+
+            // Busca por descrição
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
+              child: _searchBox(context),
             ),
 
-          // Busca por descrição
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
-            child: _searchBox(context),
-          ),
-
-          // Lista
-          Expanded(child: buildLista()),
-        ],
-      ),
+            // Lista
+            Expanded(child: buildLista()),
+          ],
+        ),
+    ),
     );
   }
 }

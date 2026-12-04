@@ -12,6 +12,9 @@ import 'package:vox_finance/ui/data/modules/investimentos/cdi/investimento_cdi_m
 import 'package:vox_finance/ui/core/layout/list_scroll_padding.dart';
 import 'package:vox_finance/ui/pages/investimentos/cdi/cdi_movimentacoes_page.dart';
 import 'package:vox_finance/ui/data/modules/lancamentos/lancamento_repository.dart';
+import 'package:vox_finance/ui/core/utils/plural.dart';
+import 'package:vox_finance/ui/widgets/vox_empty_state.dart';
+import 'package:vox_finance/ui/core/theme/app_theme.dart';
 
 class CdiCarteiraPage extends StatefulWidget {
   final int idCarteira;
@@ -585,7 +588,7 @@ class _CdiCarteiraPageState extends State<CdiCarteiraPage> {
       });
       if (n > 0) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Gerados $n lançamento(s) de rendimento.')),
+          SnackBar(content: Text('${plural(n, 'Gerado', 'Gerados')} ${contar(n, 'lançamento', 'lançamentos')} de rendimento.')),
         );
       }
     } finally {
@@ -926,7 +929,13 @@ class _CdiCarteiraPageState extends State<CdiCarteiraPage> {
                 if (_rendimentosPorMes.isEmpty)
                   const Padding(
                     padding: EdgeInsets.symmetric(vertical: 8),
-                    child: Text('Sem dados mensais ainda.'),
+                    child: VoxEmptyState(
+                      compacto: true,
+                      icone: Icons.calendar_month_outlined,
+                      titulo: 'Sem dados mensais',
+                      descricao: 'O resumo por mês aparece depois do '
+                          'primeiro rendimento lançado.',
+                    ),
                   )
                 else
                   ..._buildPorMesCards(context),
@@ -951,7 +960,13 @@ class _CdiCarteiraPageState extends State<CdiCarteiraPage> {
                 if (_rendimentos.isEmpty)
                   const Padding(
                     padding: EdgeInsets.symmetric(vertical: 8),
-                    child: Text('Sem rendimentos lançados ainda.'),
+                    child: VoxEmptyState(
+                      compacto: true,
+                      icone: Icons.trending_up,
+                      titulo: 'Sem rendimentos lançados',
+                      descricao: 'O CDI do dia entra automaticamente ao '
+                          'abrir o app.',
+                    ),
                   )
                 else
                   ..._buildHistoricoCards(context),
@@ -1038,7 +1053,7 @@ class _CdiCarteiraPageState extends State<CdiCarteiraPage> {
                   _currency.format(e.valor),
                   style: TextStyle(
                     fontWeight: FontWeight.w900,
-                    color: e.valor < 0 ? Colors.red.shade700 : null,
+                    color: null,
                   ),
                 ),
                 if (saldoApos != null) ...[
@@ -1073,7 +1088,7 @@ class _CdiCarteiraPageState extends State<CdiCarteiraPage> {
           ),
           CustomSlidableAction(
             onPressed: (_) => _confirmarExcluirRendimento(r),
-            backgroundColor: Colors.red.shade400,
+            backgroundColor: Theme.of(context).colorScheme.error,
             borderRadius: BorderRadius.circular(12),
             child: const Icon(Icons.delete, size: 28, color: Colors.white),
           ),
@@ -1082,7 +1097,7 @@ class _CdiCarteiraPageState extends State<CdiCarteiraPage> {
         actions.addAll([
           CustomSlidableAction(
             onPressed: (_) => _confirmarExcluirMovimento(e.idMov, e.tipo),
-            backgroundColor: Colors.red.shade400,
+            backgroundColor: Theme.of(context).colorScheme.error,
             borderRadius: BorderRadius.circular(12),
             child: const Icon(Icons.delete, size: 28, color: Colors.white),
           ),
@@ -1159,7 +1174,7 @@ class _ResumoCdiCard extends StatelessWidget {
                     child: _MiniTile(
                       label: 'Total rendido',
                       value: currency.format(totalRendido),
-                      color: Colors.green.shade700,
+                      color: VoxCores.of(context).receita,
                     ),
                   ),
                 ],

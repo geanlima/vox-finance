@@ -5,6 +5,7 @@ import 'package:path/path.dart' as p;
 import 'package:vox_finance/ui/core/service/app_parametros_service.dart';
 import 'package:vox_finance/ui/core/service/integracao_api_urls.dart';
 import 'package:vox_finance/ui/data/database/database_backup_service.dart';
+import 'package:vox_finance/ui/core/utils/plural.dart';
 
 /// Linha de progresso / log enviada pela API (SSE `data:` com `nivel` + `mensagem`).
 class SqliteImportacaoLog {
@@ -58,7 +59,7 @@ class SqliteImportacaoResultado {
               : erros.take(3).join(' · ');
       return 'Migração não concluída: $e';
     }
-    return '$totalRegistros registro(s) migrado(s)$t.';
+    return '${contar(totalRegistros, 'registro', 'registros')} ${plural(totalRegistros, 'migrado', 'migrados')}$t.';
   }
 }
 

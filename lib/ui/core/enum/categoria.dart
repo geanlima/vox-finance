@@ -169,7 +169,17 @@ class CategoriaService {
     }
   }
 
-  /// Cor por categoria
+  /// Cor por categoria.
+  ///
+  /// Estas ficam literais de propósito, junto com as cores de bandeira em
+  /// `cartao_credito_page.dart`. São uma **paleta categórica**: existem para
+  /// diferenciar alimentação de educação de transporte num gráfico, e nada
+  /// mais — não dizem se algo é bom, ruim, atrasado ou perto do limite.
+  ///
+  /// A regra de cor semântica do app (neutro / receita / atraso / atenção)
+  /// está em `VoxCores`, em `ui/core/theme/app_theme.dart`, e vale para todo
+  /// valor monetário e todo status. Estas aqui são a exceção, e precisam ser
+  /// distinguíveis entre si, o que um `ColorScheme` de uma cor só não dá.
   static Color color(Categoria cat) {
     switch (cat) {
       case Categoria.alimentacao:

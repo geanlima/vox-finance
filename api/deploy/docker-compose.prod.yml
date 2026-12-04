@@ -1,0 +1,107 @@
+# A pilha da API de sincronizacao em producao, no VPS.
+#
+# Diferencas para o `docker-compose.yml` da raiz, que e de desenvolvimento:
+#
+#   1. Nao ha `build:`. A imagem vem pronta, construida na maquina do
+#      desenvolvedor e carregada aqui com `docker load`. `dotnet publish`
+#      com a imagem do SDK pede perto de 1 GB de RAM -- num VPS de 1 GB que
+#      ja roda outra aplicacao, o build morreria por OOM e levaria o resto
+#      junto.
+#   2. O Postgres nao publica porta nenhuma. Ele so existe dentro da rede do
+#      compose. Na versao de desenvolvimento a 5432 fica aberta para o DBeaver
+#      da maquina; aqui isso seria o banco das financas exposto na internet.
+#   3. A senha sai do `.env` ao lado deste arquivo, nunca daqui.
+#   4. Memoria limitada e Postgres afinado, porque 1 GB e dividido com nginx
+#      e com o ScriptSalux.
+
+name: vox_finance
+
+services:
+  postgres:
+    image: postgres:17.2-alpine
+    container_name: vox_postgres
+    restart: unless-stopped
+
+    environment:
+      POSTGRES_DB: vox_finance
+      POSTGRES_USER: vox
+      # Os dois-pontos-interrogacao fazem o compose recusar a subir sem a
+      # variavel, em vez de criar um banco com senha vazia e so descobrir
+      # depois.
+      POSTGRES_PASSWORD: ${VOX_PG_SENHA:?defina VOX_PG_SENHA no arquivo .env}
+
+    # Os defaults do Postgres assumem um servidor so para ele: shared_buffers
+    # de 128 MB e 100 conexoes, cada uma com seu processo. Aqui ha um usuario
+    # e um app. Os numeros abaixo cabem no que sobra depois do nginx.
+    command:
+      - postgres
+      - -c
+      - shared_buffers=64MB
+      - -c
+      - max_connections=20
+      - -c
+      - work_mem=4MB
+      - -c
+      - maintenance_work_mem=32MB
+      - -c
+      - effective_cache_size=192MB
+      # O WAL default cresce ate 1 GB antes do checkpoint. Com 40 GB de disco
+      # nao e falta de espaco, e sim I/O e page cache desperdicados num banco
+      # que vai ter poucos MB.
+      - -c
+      - max_wal_size=512MB
+      - -c
+      - min_wal_size=80MB
+
+    volumes:
+      - vox_pgdata:/var/lib/postgresql/data
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U vox -d vox_finance"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+    mem_limit: 320m
+
+  api:
+    # Carregada com `docker load`; nao e puxada de registry nenhum.
+    image: voxfinance-api:latest
+    container_name: vox_api
+    restart: unless-stopped
+
+    environment:
+      # `postgres` e o nome do servico, que vira o host dentro da rede do
+      # compose. `Maximum Pool Size` existe para o pool da API nunca pedir
+      # mais conexoes do que o `max_connections=20` acima concede.
+      VOX_POSTGRES: "Host=postgres;Database=vox_finance;Username=vox;Password=${VOX_PG_SENHA:?defina VOX_PG_SENHA no arquivo .env};Maximum Pool Size=10"
+      VOX_FIREBASE_PROJETO: "${VOX_FIREBASE_PROJETO:-aplicativo-vox-finance}"
+
+      ASPNETCORE_URLS: "http://+:8080"
+
+      # Por padrao o ASP.NET liga o Server GC, que cria uma heap por core e
+      # so devolve memoria ao sistema sob pressao. Para um app com um usuario
+      # isso e puro custo: o GC workstation faz o mesmo trabalho em uma heap.
+      DOTNET_gcServer: "0"
+      # Teto explicito de 128 MiB para a heap gerenciada. Sem ele o GC decide
+      # o teto olhando o cgroup e o `mem_limit` viraria OOM kill em vez de
+      # coleta.
+      DOTNET_GCHeapHardLimit: "0x8000000"
+
+    # So no loopback. Quem fala com a API de fora e o nginx, que ja esta na
+    # porta 80 servindo o dominio. Publicar 0.0.0.0:8080 abriria uma segunda
+    # porta na internet sem necessidade.
+    ports:
+      - "127.0.0.1:8080:8080"
+
+    depends_on:
+      postgres:
+        # `service_started` nao bastaria: a API aplica o esquema no boot e
+        # morreria se o Postgres ainda nao aceitasse conexao.
+        condition: service_healthy
+
+    mem_limit: 256m
+
+volumes:
+  vox_pgdata:

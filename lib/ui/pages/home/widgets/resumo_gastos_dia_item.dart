@@ -57,7 +57,10 @@ class ResumoGastosDiaItem extends StatelessWidget {
                 if (subtitulo != null)
                   Text(
                     subtitulo!,
-                    style: const TextStyle(fontSize: 11, color: Colors.grey),
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
                   ),
               ],
             ),

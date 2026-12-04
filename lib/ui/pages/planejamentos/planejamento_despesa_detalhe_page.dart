@@ -23,6 +23,7 @@ import 'package:vox_finance/ui/data/modules/planejamentos/planejamento_despesa_r
 import 'package:vox_finance/ui/data/service/db_service.dart';
 import 'package:vox_finance/ui/pages/home/widgets/lancamento_form_bottom_sheet.dart';
 import 'package:vox_finance/ui/core/layout/list_scroll_padding.dart';
+import 'package:vox_finance/ui/core/theme/app_theme.dart';
 
 class PlanejamentoDespesaDetalhePage extends StatefulWidget {
   const PlanejamentoDespesaDetalhePage({
@@ -163,299 +164,43 @@ class _PlanejamentoDespesaDetalhePageState
   }
 
   Future<void> _abrirItem({PlanejamentoDespesaItem? existente}) async {
-    final descCtrl = TextEditingController(text: existente?.descricao ?? '');
-    final valorCtrl = TextEditingController(
-      text:
-          existente != null && existente.valor > 0
-              ? existente.valor.toStringAsFixed(2)
-              : '',
-    );
-    final valorTotalCtrl = TextEditingController(
-      text:
-          existente != null &&
-                  existente.valorTotal != null &&
-                  existente.valorTotal! > 0
-              ? existente.valorTotal!.toStringAsFixed(2)
-              : '',
-    );
-    int? catId = existente?.idCategoriaPersonalizada;
-    int? subId = existente?.idSubcategoriaPersonalizada;
-    DateTime? dataRef = existente?.dataReferencia;
-    DateTime? dataVincCp = existente?.dataVinculoContasPagar;
-
-    final ok = await showModalBottomSheet<bool>(
+    final r = await showModalBottomSheet<_ItemFormResultado>(
+      showDragHandle: true,
       context: context,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (ctx, setModal) {
-            final mq = MediaQuery.of(ctx);
-            final bottom = mq.viewInsets.bottom + mq.padding.bottom;
-            final subs =
-                catId == null ? const <SubcategoriaPersonalizada>[] : (_subsPorCat[catId] ?? const []);
-            if (subId != null && subs.every((s) => s.id != subId)) {
-              subId = null;
-            }
-
-            return SafeArea(
-              top: false,
-              child: Padding(
-                padding: EdgeInsets.only(bottom: bottom),
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text(
-                        existente == null ? 'Nova despesa prevista' : 'Editar item',
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      TextField(
-                        controller: descCtrl,
-                        decoration: const InputDecoration(
-                          labelText: 'Descrição (ex.: Hotel, Carne, Uber)',
-                          border: OutlineInputBorder(),
-                          isDense: true,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      TextField(
-                        controller: valorCtrl,
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        decoration: const InputDecoration(
-                          labelText: 'Valor previsto (R\$)',
-                          border: OutlineInputBorder(),
-                          isDense: true,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      TextField(
-                        controller: valorTotalCtrl,
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        decoration: const InputDecoration(
-                          labelText: 'Valor total da compra (opcional)',
-                          hintText: 'Ex.: total no cartão parcelado',
-                          border: OutlineInputBorder(),
-                          isDense: true,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      DropdownButtonFormField<int?>(
-                        key: ValueKey<String>('cat-$catId'),
-                        initialValue: catId,
-                        decoration: const InputDecoration(
-                          labelText: 'Categoria (despesa)',
-                          border: OutlineInputBorder(),
-                          isDense: true,
-                        ),
-                        items: [
-                          const DropdownMenuItem<int?>(
-                            value: null,
-                            child: Text('— Nenhuma —'),
-                          ),
-                          ..._categorias.where((c) => c.id != null).map(
-                            (c) => DropdownMenuItem<int?>(
-                              value: c.id,
-                              child: Text(c.nome),
-                            ),
-                          ),
-                        ],
-                        onChanged: (v) {
-                          setModal(() {
-                            catId = v;
-                            subId = null;
-                          });
-                        },
-                      ),
-                      const SizedBox(height: 12),
-                      DropdownButtonFormField<int?>(
-                        key: ValueKey<String>('sub-$catId-$subId'),
-                        initialValue: subId,
-                        decoration: const InputDecoration(
-                          labelText: 'Subcategoria (opcional)',
-                          border: OutlineInputBorder(),
-                          isDense: true,
-                        ),
-                        items: [
-                          const DropdownMenuItem<int?>(
-                            value: null,
-                            child: Text('— Nenhuma —'),
-                          ),
-                          ...subs.where((s) => s.id != null).map(
-                            (s) => DropdownMenuItem<int?>(
-                              value: s.id,
-                              child: Text(s.nome),
-                            ),
-                          ),
-                        ],
-                        onChanged: catId == null ? null : (v) => setModal(() => subId = v),
-                      ),
-                      const SizedBox(height: 12),
-                      OutlinedButton.icon(
-                        onPressed: () async {
-                          final d = await showDatePicker(
-                            context: ctx,
-                            initialDate: dataRef ?? DateTime.now(),
-                            firstDate: DateTime(2020),
-                            lastDate: DateTime(2100),
-                          );
-                          if (d != null) {
-                            setModal(() => dataRef = d);
-                          }
-                        },
-                        icon: const Icon(Icons.calendar_today_outlined, size: 18),
-                        label: Text(
-                          dataRef == null
-                              ? 'Data de referência (opcional)'
-                              : 'Data: ${_df.format(dataRef!)}',
-                        ),
-                      ),
-                      if (dataRef != null)
-                        TextButton(
-                          onPressed: () => setModal(() => dataRef = null),
-                          child: const Text('Limpar data'),
-                        ),
-                      const SizedBox(height: 12),
-                      Text(
-                        'Contas a pagar',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w800,
-                          color: Theme.of(ctx).colorScheme.primary,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Ao vincular contas a pagar, a busca usa a data do cabeçalho '
-                        'do grupo e o valor total (prioriza combinação com o valor total '
-                        'previsto neste item). Se vazio, usa data de referência ou início do planejamento.',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Theme.of(ctx).colorScheme.onSurfaceVariant,
-                          height: 1.3,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      OutlinedButton.icon(
-                        onPressed: () async {
-                          final d = await showDatePicker(
-                            context: ctx,
-                            initialDate: dataVincCp ?? dataRef ?? DateTime.now(),
-                            firstDate: DateTime(2020),
-                            lastDate: DateTime(2100),
-                          );
-                          if (d != null) {
-                            setModal(() => dataVincCp = d);
-                          }
-                        },
-                        icon: const Icon(Icons.event_available_outlined, size: 18),
-                        label: Text(
-                          dataVincCp == null
-                              ? 'Data cabeçalho do grupo (opcional)'
-                              : 'Data cabeçalho: ${_df.format(dataVincCp!)}',
-                        ),
-                      ),
-                      if (dataVincCp != null)
-                        TextButton(
-                          onPressed: () => setModal(() => dataVincCp = null),
-                          child: const Text('Limpar data cabeçalho'),
-                        ),
-                      const SizedBox(height: 20),
-                      FilledButton(
-                        onPressed: () {
-                          if (descCtrl.text.trim().isEmpty) {
-                            ScaffoldMessenger.of(ctx).showSnackBar(
-                              const SnackBar(
-                                content: Text('Informe a descrição.'),
-                              ),
-                            );
-                            return;
-                          }
-                          final v = double.tryParse(
-                            valorCtrl.text.replaceAll(',', '.').trim(),
-                          );
-                          if (v == null || v < 0) {
-                            ScaffoldMessenger.of(ctx).showSnackBar(
-                              const SnackBar(
-                                content: Text('Valor inválido.'),
-                              ),
-                            );
-                            return;
-                          }
-                          final vtRaw =
-                              valorTotalCtrl.text.replaceAll(',', '.').trim();
-                          if (vtRaw.isNotEmpty) {
-                            final vt = double.tryParse(vtRaw);
-                            if (vt == null || vt < 0) {
-                              ScaffoldMessenger.of(ctx).showSnackBar(
-                                const SnackBar(
-                                  content: Text('Valor total inválido.'),
-                                ),
-                              );
-                              return;
-                            }
-                          }
-                          Navigator.pop(ctx, true);
-                        },
-                        child: const Text('Salvar item'),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            );
-          },
-        );
-      },
+      builder: (ctx) => _ItemFormSheet(
+        existente: existente,
+        categorias: _categorias,
+        subsPorCat: _subsPorCat,
+        df: _df,
+      ),
     );
+    if (r == null || !mounted) return;
 
-    if (ok != true || !mounted) {
-      descCtrl.dispose();
-      valorCtrl.dispose();
-      valorTotalCtrl.dispose();
-      return;
-    }
-
-    final v = double.tryParse(
-      valorCtrl.text.replaceAll(',', '.').trim(),
-    )!;
-    final vtRaw = valorTotalCtrl.text.replaceAll(',', '.').trim();
-    final double? valorTotal =
-        vtRaw.isEmpty ? null : double.tryParse(vtRaw);
     final ordem =
         existente?.ordem ?? await _repo.proximaOrdem(widget.planejamentoId);
     final item = PlanejamentoDespesaItem(
       id: existente?.id,
       planejamentoId: widget.planejamentoId,
-      descricao: descCtrl.text.trim(),
-      valor: v,
-      idCategoriaPersonalizada: catId,
-      idSubcategoriaPersonalizada: subId,
-      dataReferencia: dataRef,
-      dataVinculoContasPagar: dataVincCp,
-      valorTotal: valorTotal,
+      descricao: r.descricao,
+      valor: r.valor,
+      idCategoriaPersonalizada: r.catId,
+      idSubcategoriaPersonalizada: r.subId,
+      dataReferencia: r.dataRef,
+      dataVinculoContasPagar: r.dataVincCp,
+      valorTotal: r.valorTotal,
       ordem: ordem,
       criadoEm: existente?.criadoEm ?? DateTime.now(),
       idLancamento: existente?.idLancamento,
       idContaPagar: existente?.idContaPagar,
     );
     await _repo.salvarItem(item);
-    descCtrl.dispose();
-    valorCtrl.dispose();
-    valorTotalCtrl.dispose();
     await _carregar();
   }
+
 
   Future<void> _excluirItem(PlanejamentoDespesaItem it) async {
     final id = it.id;
@@ -520,6 +265,7 @@ class _PlanejamentoDespesaDetalhePageState
 
     Lancamento? salvo;
     await showModalBottomSheet<void>(
+      showDragHandle: true,
       context: context,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
@@ -590,6 +336,7 @@ class _PlanejamentoDespesaDetalhePageState
         : DateTime(p.dataInicio.year, p.dataInicio.month, p.dataInicio.day);
 
     final escolhido = await showModalBottomSheet<Lancamento>(
+      showDragHandle: true,
       context: context,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
@@ -708,7 +455,6 @@ class _PlanejamentoDespesaDetalhePageState
                     Padding(
                       padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
                       child: Card(
-                        elevation: 0,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
                           side: BorderSide(
@@ -793,10 +539,6 @@ class _PlanejamentoDespesaDetalhePageState
                                   final l = candidatos[i];
                                   return Card(
                                     margin: EdgeInsets.zero,
-                                    elevation: 1.5,
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
                                     child: ListTile(
                                       title: Text(
                                         l.descricao,
@@ -886,6 +628,7 @@ class _PlanejamentoDespesaDetalhePageState
     final itemPlanej = it;
 
     final escolhidaId = await showModalBottomSheet<int>(
+      showDragHandle: true,
       context: context,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
@@ -1041,7 +784,6 @@ class _PlanejamentoDespesaDetalhePageState
                     Padding(
                       padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
                       child: Card(
-                        elevation: 0,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
                           side: BorderSide(
@@ -1154,10 +896,6 @@ class _PlanejamentoDespesaDetalhePageState
                                   final idLivre = idLivrePorGrupo[g.grupoParcelas];
                                   return Card(
                                     margin: EdgeInsets.zero,
-                                    elevation: 1.5,
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
                                     child: ListTile(
                                       title: Text(
                                         g.descricao,
@@ -1244,8 +982,8 @@ class _PlanejamentoDespesaDetalhePageState
     final cs = theme.colorScheme;
     final primary = cs.primary;
     final secondary = cs.secondary;
-    final danger = Colors.red.shade400;
-    final success = Colors.green.shade600;
+    final danger = Theme.of(context).colorScheme.error;
+    final success = VoxCores.of(context).receita;
     final p = _planejamento;
 
     return Scaffold(
@@ -1373,7 +1111,7 @@ class _PlanejamentoDespesaDetalhePageState
                                     ? [
                                       CustomSlidableAction(
                                         onPressed: (_) => _desvincular(it),
-                                        backgroundColor: Colors.orange.shade800,
+                                        backgroundColor: VoxCores.of(context).atencao,
                                         borderRadius: BorderRadius.circular(12),
                                         child: const Icon(
                                           Icons.link_off,
@@ -1406,8 +1144,10 @@ class _PlanejamentoDespesaDetalhePageState
                                       CustomSlidableAction(
                                         onPressed:
                                             (_) => _vincularContaPagar(it),
-                                        backgroundColor:
-                                            Colors.deepPurple.shade600,
+                                        // A terceira ação deste grupo era a
+                                        // única cor fixa aqui; as outras duas
+                                        // já saem do esquema.
+                                        backgroundColor: cs.tertiary,
                                         borderRadius: BorderRadius.circular(12),
                                         child: const Icon(
                                           Icons.payments_outlined,
@@ -1445,10 +1185,6 @@ class _PlanejamentoDespesaDetalhePageState
                           ),
                           child: Card(
                             margin: EdgeInsets.zero,
-                            elevation: 1.5,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
                             child: Padding(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 14,
@@ -1620,6 +1356,335 @@ class _PlanejamentoDespesaDetalhePageState
                     }),
                 ],
               ),
+    );
+  }
+}
+
+
+/// O que o formulário de item devolve quando o usuário salva.
+///
+/// A folha devolve valores, não controllers: assim a página não fica dona de
+/// nada que precise ser descartado na hora certa.
+class _ItemFormResultado {
+  const _ItemFormResultado({
+    required this.descricao,
+    required this.valor,
+    required this.valorTotal,
+    required this.catId,
+    required this.subId,
+    required this.dataRef,
+    required this.dataVincCp,
+  });
+
+  final String descricao;
+  final double valor;
+  final double? valorTotal;
+  final int? catId;
+  final int? subId;
+  final DateTime? dataRef;
+  final DateTime? dataVincCp;
+}
+
+/// O formulário de item do planejamento, dentro do bottom sheet.
+///
+/// É um widget com estado próprio porque os `TextEditingController` precisam
+/// viver exatamente enquanto a folha estiver na árvore. Criados no método que
+/// abria a folha, eles eram descartados logo após o `await` — que retorna
+/// quando alguém chama `Navigator.pop`, com a folha ainda animando a saída por
+/// cerca de 250ms. Um redesenho nesse intervalo encontrava o controller morto
+/// e derrubava o app. Aqui o `dispose` acontece quando o widget sai da árvore,
+/// que é quando a animação termina. Mesmo conserto feito em
+/// `lib/ui/pages/investimentos/carteiras_investimento_page.dart`.
+class _ItemFormSheet extends StatefulWidget {
+  const _ItemFormSheet({
+    required this.existente,
+    required this.categorias,
+    required this.subsPorCat,
+    required this.df,
+  });
+
+  final PlanejamentoDespesaItem? existente;
+  final List<CategoriaPersonalizada> categorias;
+  final Map<int, List<SubcategoriaPersonalizada>> subsPorCat;
+  final DateFormat df;
+
+  @override
+  State<_ItemFormSheet> createState() => _ItemFormSheetState();
+}
+
+class _ItemFormSheetState extends State<_ItemFormSheet> {
+  late final TextEditingController _descCtrl;
+  late final TextEditingController _valorCtrl;
+  late final TextEditingController _valorTotalCtrl;
+
+  int? _catId;
+  int? _subId;
+  DateTime? _dataRef;
+  DateTime? _dataVincCp;
+
+  @override
+  void initState() {
+    super.initState();
+    final e = widget.existente;
+    _descCtrl = TextEditingController(text: e?.descricao ?? '');
+    _valorCtrl = TextEditingController(
+      text: e != null && e.valor > 0 ? e.valor.toStringAsFixed(2) : '',
+    );
+    _valorTotalCtrl = TextEditingController(
+      text: e != null && e.valorTotal != null && e.valorTotal! > 0
+          ? e.valorTotal!.toStringAsFixed(2)
+          : '',
+    );
+    _catId = e?.idCategoriaPersonalizada;
+    _subId = e?.idSubcategoriaPersonalizada;
+    _dataRef = e?.dataReferencia;
+    _dataVincCp = e?.dataVinculoContasPagar;
+  }
+
+  @override
+  void dispose() {
+    _descCtrl.dispose();
+    _valorCtrl.dispose();
+    _valorTotalCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final mq = MediaQuery.of(context);
+    final bottom = mq.viewInsets.bottom + mq.padding.bottom;
+    final subs =
+        _catId == null ? const <SubcategoriaPersonalizada>[] : (widget.subsPorCat[_catId] ?? const []);
+    if (_subId != null && subs.every((s) => s.id != _subId)) {
+      _subId = null;
+    }
+
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: EdgeInsets.only(bottom: bottom),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                widget.existente == null ? 'Nova despesa prevista' : 'Editar item',
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: _descCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Descrição (ex.: Hotel, Carne, Uber)',
+                  border: OutlineInputBorder(),
+                  isDense: true,
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _valorCtrl,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: const InputDecoration(
+                  labelText: 'Valor previsto (R\$)',
+                  border: OutlineInputBorder(),
+                  isDense: true,
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _valorTotalCtrl,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: const InputDecoration(
+                  labelText: 'Valor total da compra (opcional)',
+                  hintText: 'Ex.: total no cartão parcelado',
+                  border: OutlineInputBorder(),
+                  isDense: true,
+                ),
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<int?>(
+                key: ValueKey<String>('cat-$_catId'),
+                initialValue: _catId,
+                decoration: const InputDecoration(
+                  labelText: 'Categoria (despesa)',
+                  border: OutlineInputBorder(),
+                  isDense: true,
+                ),
+                items: [
+                  const DropdownMenuItem<int?>(
+                    value: null,
+                    child: Text('— Nenhuma —'),
+                  ),
+                  ...widget.categorias.where((c) => c.id != null).map(
+                    (c) => DropdownMenuItem<int?>(
+                      value: c.id,
+                      child: Text(c.nome),
+                    ),
+                  ),
+                ],
+                onChanged: (v) {
+                  setState(() {
+                    _catId = v;
+                    _subId = null;
+                  });
+                },
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<int?>(
+                key: ValueKey<String>('sub-$_catId-$_subId'),
+                initialValue: _subId,
+                decoration: const InputDecoration(
+                  labelText: 'Subcategoria (opcional)',
+                  border: OutlineInputBorder(),
+                  isDense: true,
+                ),
+                items: [
+                  const DropdownMenuItem<int?>(
+                    value: null,
+                    child: Text('— Nenhuma —'),
+                  ),
+                  ...subs.where((s) => s.id != null).map(
+                    (s) => DropdownMenuItem<int?>(
+                      value: s.id,
+                      child: Text(s.nome),
+                    ),
+                  ),
+                ],
+                onChanged: _catId == null ? null : (v) => setState(() => _subId = v),
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: () async {
+                  final d = await showDatePicker(
+                    context: context,
+                    initialDate: _dataRef ?? DateTime.now(),
+                    firstDate: DateTime(2020),
+                    lastDate: DateTime(2100),
+                  );
+                  if (d != null) {
+                    setState(() => _dataRef = d);
+                  }
+                },
+                icon: const Icon(Icons.calendar_today_outlined, size: 18),
+                label: Text(
+                  _dataRef == null
+                      ? 'Data de referência (opcional)'
+                      : 'Data: ${widget.df.format(_dataRef!)}',
+                ),
+              ),
+              if (_dataRef != null)
+                TextButton(
+                  onPressed: () => setState(() => _dataRef = null),
+                  child: const Text('Limpar data'),
+                ),
+              const SizedBox(height: 12),
+              Text(
+                'Contas a pagar',
+                style: TextStyle(
+                  fontWeight: FontWeight.w800,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Ao vincular contas a pagar, a busca usa a data do cabeçalho '
+                'do grupo e o valor total (prioriza combinação com o valor total '
+                'previsto neste item). Se vazio, usa data de referência ou início do planejamento.',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  height: 1.3,
+                ),
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: () async {
+                  final d = await showDatePicker(
+                    context: context,
+                    initialDate: _dataVincCp ?? _dataRef ?? DateTime.now(),
+                    firstDate: DateTime(2020),
+                    lastDate: DateTime(2100),
+                  );
+                  if (d != null) {
+                    setState(() => _dataVincCp = d);
+                  }
+                },
+                icon: const Icon(Icons.event_available_outlined, size: 18),
+                label: Text(
+                  _dataVincCp == null
+                      ? 'Data cabeçalho do grupo (opcional)'
+                      : 'Data cabeçalho: ${widget.df.format(_dataVincCp!)}',
+                ),
+              ),
+              if (_dataVincCp != null)
+                TextButton(
+                  onPressed: () => setState(() => _dataVincCp = null),
+                  child: const Text('Limpar data cabeçalho'),
+                ),
+              const SizedBox(height: 20),
+              FilledButton(
+                onPressed: () {
+                  if (_descCtrl.text.trim().isEmpty) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Informe a descrição.'),
+                      ),
+                    );
+                    return;
+                  }
+                  final v = double.tryParse(
+                    _valorCtrl.text.replaceAll(',', '.').trim(),
+                  );
+                  if (v == null || v < 0) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Valor inválido.'),
+                      ),
+                    );
+                    return;
+                  }
+                  final vtRaw =
+                      _valorTotalCtrl.text.replaceAll(',', '.').trim();
+                  if (vtRaw.isNotEmpty) {
+                    final vt = double.tryParse(vtRaw);
+                    if (vt == null || vt < 0) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Valor total inválido.'),
+                        ),
+                      );
+                      return;
+                    }
+                  }
+                  Navigator.pop(
+                  context,
+                  _ItemFormResultado(
+                    descricao: _descCtrl.text.trim(),
+                    valor: v,
+                    valorTotal:
+                        vtRaw.isEmpty ? null : double.tryParse(vtRaw),
+                    catId: _catId,
+                    subId: _subId,
+                    dataRef: _dataRef,
+                    dataVincCp: _dataVincCp,
+                  ),
+                );
+                },
+                child: const Text('Salvar item'),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

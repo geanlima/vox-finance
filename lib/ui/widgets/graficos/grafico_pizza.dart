@@ -23,6 +23,8 @@ import 'package:vox_finance/ui/data/models/subcategoria_personalizada.dart';
 import 'package:vox_finance/ui/data/modules/categorias/subcategoria_personalizada_repository.dart';
 import 'package:vox_finance/ui/core/layout/list_scroll_padding.dart';
 import 'package:vox_finance/ui/data/models/despesa_fixa_mes_resumo.dart';
+import 'package:vox_finance/ui/core/theme/app_theme.dart';
+import 'package:vox_finance/ui/widgets/pegador_folha.dart';
 
 enum TipoAgrupamentoPizza { categoria, formaPagamento, dia }
 
@@ -829,17 +831,8 @@ class _GraficoPizzaComponentState extends State<GraficoPizzaComponent> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    const PegadorFolha(),
                   const SizedBox(height: 8),
-                  Center(
-                    child: Container(
-                      width: 40,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: Colors.grey.shade400,
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                    ),
-                  ),
                   const SizedBox(height: 12),
 
                   // Cabeçalho
@@ -857,9 +850,9 @@ class _GraficoPizzaComponentState extends State<GraficoPizzaComponent> {
                         const SizedBox(height: 4),
                         Text(
                           mesAnoLabel,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 13,
-                            color: Colors.grey,
+                            color: Theme.of(context).colorScheme.onSurfaceVariant,
                           ),
                         ),
                         const SizedBox(height: 12),
@@ -1032,17 +1025,8 @@ class _GraficoPizzaComponentState extends State<GraficoPizzaComponent> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    const PegadorFolha(),
                     const SizedBox(height: 8),
-                    Center(
-                      child: Container(
-                        width: 40,
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color: Colors.grey.shade400,
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                      ),
-                    ),
                     const SizedBox(height: 12),
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -1058,9 +1042,9 @@ class _GraficoPizzaComponentState extends State<GraficoPizzaComponent> {
                           const SizedBox(height: 4),
                           Text(
                             subtitulo,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 13,
-                              color: Colors.grey,
+                              color: Theme.of(context).colorScheme.onSurfaceVariant,
                             ),
                           ),
                           const SizedBox(height: 12),
@@ -1144,7 +1128,7 @@ class _GraficoPizzaComponentState extends State<GraficoPizzaComponent> {
                                 icon: Icons.push_pin_outlined,
                                 label: 'Fixas pendentes',
                                 value: _currency.format(totalFixasPendentes),
-                                color: Colors.deepOrange.shade700,
+                                color: Theme.of(context).colorScheme.onSurface,
                               ),
                             ],
                           ),
@@ -1154,7 +1138,7 @@ class _GraficoPizzaComponentState extends State<GraficoPizzaComponent> {
                           Text(
                             'Detalhado por forma / cartão / conta',
                             style: tema.textTheme.labelMedium?.copyWith(
-                              color: Colors.grey[700],
+                              color: Theme.of(context).colorScheme.onSurfaceVariant,
                               letterSpacing: 0.3,
                             ),
                           ),
@@ -1178,7 +1162,7 @@ class _GraficoPizzaComponentState extends State<GraficoPizzaComponent> {
                               titulo: 'Despesas fixas',
                               subtitulo: 'Pendentes no período',
                               valor: totalFixasPendentes,
-                              color: Colors.deepOrange.shade700,
+                              color: Theme.of(context).colorScheme.onSurface,
                               currency: _currency,
                               onTap: _mostrarResumoDespesasFixas,
                             ),
@@ -1350,8 +1334,8 @@ class _GraficoPizzaComponentState extends State<GraficoPizzaComponent> {
             children: [
               ListTile(
                 leading: CircleAvatar(
-                  backgroundColor: Colors.green.withOpacity(0.12),
-                  child: Icon(Icons.arrow_upward, color: Colors.green.shade700),
+                  backgroundColor: VoxCores.of(context).receitaContainer,
+                  child: Icon(Icons.arrow_upward, color: VoxCores.of(context).receita),
                 ),
                 title: const Text('Receitas'),
                 subtitle: Text('$_labelPeriodoAtual • ${lista.length} item(ns)'),
@@ -1359,7 +1343,7 @@ class _GraficoPizzaComponentState extends State<GraficoPizzaComponent> {
                   _currency.format(total),
                   style: TextStyle(
                     fontWeight: FontWeight.w900,
-                    color: Colors.green.shade700,
+                    color: VoxCores.of(context).receita,
                   ),
                 ),
               ),
@@ -1421,10 +1405,10 @@ class _GraficoPizzaComponentState extends State<GraficoPizzaComponent> {
             children: [
               ListTile(
                 leading: CircleAvatar(
-                  backgroundColor: Colors.deepOrange.withOpacity(0.12),
+                  backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
                   child: Icon(
                     Icons.push_pin_outlined,
-                    color: Colors.deepOrange.shade700,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                 ),
                 title: const Text('Despesas fixas'),
@@ -1433,15 +1417,14 @@ class _GraficoPizzaComponentState extends State<GraficoPizzaComponent> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
                 child: Card(
-                  elevation: 0,
                   color: cs.surfaceContainerHighest.withOpacity(0.5),
                   child: Padding(
                     padding: const EdgeInsets.all(12),
                     child: Column(
                       children: [
-                        _linhaTot('Quitado', _currency.format(r.totalPago), Colors.green.shade700),
+                        _linhaTot('Quitado', _currency.format(r.totalPago), Theme.of(context).colorScheme.onSurface),
                         const SizedBox(height: 6),
-                        _linhaTot('Pendente', _currency.format(r.totalPendente), Colors.orange.shade800),
+                        _linhaTot('Pendente', _currency.format(r.totalPendente), Theme.of(context).colorScheme.onSurface),
                         const Divider(height: 16),
                         _linhaTot('Total', _currency.format(r.totalMes), cs.primary),
                         if (_periodoSelecionadoEhMesAtual) ...[
@@ -1472,8 +1455,8 @@ class _GraficoPizzaComponentState extends State<GraficoPizzaComponent> {
                   itemBuilder: (_, i) {
                     final l = linhas[i];
                     final corStatus = switch (l.situacao) {
-                      DespesaFixaSituacaoMes.quitado => Colors.green.shade700,
-                      DespesaFixaSituacaoMes.pendente => Colors.orange.shade800,
+                      DespesaFixaSituacaoMes.quitado => cs.onSurfaceVariant,
+                      DespesaFixaSituacaoMes.pendente => cs.onSurfaceVariant,
                       DespesaFixaSituacaoMes.semLancamento => cs.onSurfaceVariant,
                       DespesaFixaSituacaoMes.inativa => cs.onSurfaceVariant,
                     };
@@ -1591,6 +1574,7 @@ class _GraficoPizzaComponentState extends State<GraficoPizzaComponent> {
                     return;
                   }
                   await showModalBottomSheet<void>(
+                    showDragHandle: true,
                     context: context,
                     isScrollControlled: true,
                     builder: (ctx) => _ReclassificarLancamentoSheet(
@@ -1634,17 +1618,8 @@ class _GraficoPizzaComponentState extends State<GraficoPizzaComponent> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      const PegadorFolha(),
                       const SizedBox(height: 8),
-                      Center(
-                        child: Container(
-                          width: 38,
-                          height: 4,
-                          decoration: BoxDecoration(
-                            color: Colors.grey.shade400,
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                        ),
-                      ),
                       const SizedBox(height: 12),
 
                       Padding(
@@ -1662,7 +1637,7 @@ class _GraficoPizzaComponentState extends State<GraficoPizzaComponent> {
                             Text(
                               subtitulo,
                               style: tema.textTheme.bodySmall?.copyWith(
-                                color: Colors.grey[600],
+                                color: Theme.of(context).colorScheme.onSurfaceVariant,
                               ),
                             ),
                             const SizedBox(height: 12),
@@ -1694,11 +1669,11 @@ class _GraficoPizzaComponentState extends State<GraficoPizzaComponent> {
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
-                                      const Text(
+                                      Text(
                                         'Total',
                                         style: TextStyle(
                                           fontSize: 12,
-                                          color: Colors.black54,
+                                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                                         ),
                                       ),
                                       Text(
@@ -1717,7 +1692,7 @@ class _GraficoPizzaComponentState extends State<GraficoPizzaComponent> {
                             Text(
                               'Toque no lançamento para reclassificar',
                               style: tema.textTheme.labelMedium?.copyWith(
-                                color: Colors.grey[700],
+                                color: Theme.of(context).colorScheme.onSurfaceVariant,
                                 letterSpacing: 0.3,
                               ),
                             ),
@@ -1798,9 +1773,9 @@ class _GraficoPizzaComponentState extends State<GraficoPizzaComponent> {
                                             const SizedBox(height: 2),
                                             Text(
                                               '${_dateHoraFormat.format(l.dataHora)} • $labelCategoria$linhaSub',
-                                              style: const TextStyle(
+                                              style: TextStyle(
                                                 fontSize: 11,
-                                                color: Colors.grey,
+                                                color: Theme.of(context).colorScheme.onSurfaceVariant,
                                               ),
                                             ),
                                           ],
@@ -1895,15 +1870,8 @@ class _GraficoPizzaComponentState extends State<GraficoPizzaComponent> {
               ),
               child: Column(
                 children: [
+                  const PegadorFolha(),
                   const SizedBox(height: 8),
-                  Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: Colors.grey.shade400,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                  ),
                   const SizedBox(height: 12),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -1918,9 +1886,9 @@ class _GraficoPizzaComponentState extends State<GraficoPizzaComponent> {
                         const Spacer(),
                         Text(
                           '${_nomeMes(_mesSelecionado)} / $_anoSelecionado',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
-                            color: Colors.grey,
+                            color: Theme.of(context).colorScheme.onSurfaceVariant,
                           ),
                         ),
                       ],
@@ -2169,7 +2137,7 @@ class _GraficoPizzaComponentState extends State<GraficoPizzaComponent> {
                       children: [
                         Icon(
                           Icons.arrow_upward,
-                          color: Colors.green.shade700,
+                          color: VoxCores.of(context).receita,
                           size: 20,
                         ),
                         const SizedBox(width: 8),
@@ -2188,7 +2156,7 @@ class _GraficoPizzaComponentState extends State<GraficoPizzaComponent> {
                           style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.bold,
-                            color: Colors.green.shade700,
+                            color: VoxCores.of(context).receita,
                           ),
                         ),
                       ],
@@ -2216,7 +2184,7 @@ class _GraficoPizzaComponentState extends State<GraficoPizzaComponent> {
                       children: [
                         Icon(
                           Icons.push_pin_outlined,
-                          color: Colors.deepOrange.shade700,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                           size: 20,
                         ),
                         const SizedBox(width: 8),
@@ -2233,7 +2201,7 @@ class _GraficoPizzaComponentState extends State<GraficoPizzaComponent> {
                           style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.bold,
-                            color: Colors.deepOrange.shade700,
+                            color: Theme.of(context).colorScheme.onSurface,
                           ),
                         ),
                       ],
@@ -2282,7 +2250,7 @@ class _GraficoPizzaComponentState extends State<GraficoPizzaComponent> {
                           style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.bold,
-                            color: Colors.redAccent.shade700,
+                            color: Theme.of(context).colorScheme.onSurface,
                           ),
                         ),
                       ],
@@ -2441,7 +2409,7 @@ class _GraficoPizzaComponentState extends State<GraficoPizzaComponent> {
                             titulo: 'Maior Gasto',
                             dia: diaMaior,
                             valor: valorMaior,
-                            cor: Colors.redAccent,
+                            cor: Theme.of(context).colorScheme.onSurface,
                             icon: Icons.trending_up,
                             onTap: () => _mostrarDetalheDoDia(diaMaior),
                           ),
@@ -2454,7 +2422,7 @@ class _GraficoPizzaComponentState extends State<GraficoPizzaComponent> {
                             titulo: 'Menor Gasto',
                             dia: diaMenor,
                             valor: valorMenor,
-                            cor: Colors.blueAccent,
+                            cor: Theme.of(context).colorScheme.onSurface,
                             icon: Icons.trending_down,
                             onTap: () => _mostrarDetalheDoDia(diaMenor),
                           ),
@@ -2482,10 +2450,6 @@ class _GraficoPizzaComponentState extends State<GraficoPizzaComponent> {
                     borderRadius: BorderRadius.circular(16),
                     onTap: _mostrarDetalhamentoGrafico,
                     child: Card(
-                      elevation: 1,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
                       child: Padding(
                         padding: const EdgeInsets.all(16),
                         child: SizedBox(
@@ -2507,7 +2471,7 @@ class _GraficoPizzaComponentState extends State<GraficoPizzaComponent> {
                       'Toque no gráfico para ver o detalhamento',
                       style: TextStyle(
                         fontSize: 12,
-                        color: Colors.grey.shade600,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                     ),
                   ),
@@ -2599,9 +2563,9 @@ class _GraficoPizzaComponentState extends State<GraficoPizzaComponent> {
                         ),
                         Text(
                           '${percent.toStringAsFixed(1)}%',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 11,
-                            color: Colors.grey,
+                            color: Theme.of(context).colorScheme.onSurfaceVariant,
                           ),
                         ),
                       ],
@@ -2679,15 +2643,8 @@ class _GraficoPizzaComponentState extends State<GraficoPizzaComponent> {
               ),
               child: Column(
                 children: [
+                  const PegadorFolha(),
                   const SizedBox(height: 8),
-                  Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: Colors.grey.shade400,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                  ),
                   const SizedBox(height: 12),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -2703,9 +2660,9 @@ class _GraficoPizzaComponentState extends State<GraficoPizzaComponent> {
                         const SizedBox(height: 4),
                         Text(
                           '$tituloCategoria • $mesAno',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 13,
-                            color: Colors.grey,
+                            color: Theme.of(context).colorScheme.onSurfaceVariant,
                           ),
                         ),
                         const SizedBox(height: 12),
@@ -2782,9 +2739,9 @@ class _GraficoPizzaComponentState extends State<GraficoPizzaComponent> {
                                       ),
                                       Text(
                                         '${percent.toStringAsFixed(1)}%',
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontSize: 11,
-                                          color: Colors.grey,
+                                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                                         ),
                                       ),
                                     ],
@@ -2876,9 +2833,9 @@ class _GraficoPizzaComponentState extends State<GraficoPizzaComponent> {
                         ),
                         Text(
                           '${percent.toStringAsFixed(1)}%',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 11,
-                            color: Colors.grey,
+                            color: Theme.of(context).colorScheme.onSurfaceVariant,
                           ),
                         ),
                       ],
@@ -2966,9 +2923,9 @@ class _GraficoPizzaComponentState extends State<GraficoPizzaComponent> {
                         ),
                         Text(
                           '${percent.toStringAsFixed(1)}%',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 11,
-                            color: Colors.grey,
+                            color: Theme.of(context).colorScheme.onSurfaceVariant,
                           ),
                         ),
                       ],
@@ -3058,9 +3015,9 @@ class _GraficoPizzaComponentState extends State<GraficoPizzaComponent> {
                       // DATA
                       Text(
                         _dateDiaFormat.format(dia),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 11,
-                          color: Colors.grey,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
                       ),
                     ],
@@ -3245,16 +3202,6 @@ class _ReclassificarLancamentoSheetState
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: Colors.grey.shade400,
-                  borderRadius: BorderRadius.circular(999),
-                ),
-              ),
-            ),
             const SizedBox(height: 16),
             Text(
               'Reclassificar',
@@ -3267,7 +3214,7 @@ class _ReclassificarLancamentoSheetState
               widget.lancamento.descricao,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 13, color: Colors.grey),
+              style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
             const SizedBox(height: 16),
             DropdownButtonFormField<CategoriaPersonalizada>(

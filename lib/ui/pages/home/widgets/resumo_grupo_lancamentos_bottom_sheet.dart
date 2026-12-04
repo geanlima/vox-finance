@@ -5,6 +5,8 @@ import 'package:intl/intl.dart';
 
 import 'package:vox_finance/ui/data/models/lancamento.dart';
 import 'package:vox_finance/ui/core/layout/list_scroll_padding.dart';
+import 'package:vox_finance/ui/core/theme/app_theme.dart';
+import 'package:vox_finance/ui/widgets/pegador_folha.dart';
 
 /// Lista os lançamentos que compõem um grupo do resumo (cartão, conta, etc.).
 class ResumoGrupoLancamentosBottomSheet extends StatelessWidget {
@@ -60,7 +62,7 @@ class ResumoGrupoLancamentosBottomSheet extends StatelessWidget {
     final tema = Theme.of(context);
     final horaFmt = DateFormat('HH:mm');
     final corValor =
-        ehDespesa ? Colors.redAccent.shade700 : Colors.green.shade700;
+        ehDespesa ? Theme.of(context).colorScheme.onSurface : VoxCores.of(context).receita;
 
     return DraggableScrollableSheet(
       expand: false,
@@ -79,17 +81,7 @@ class ResumoGrupoLancamentosBottomSheet extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-              const SizedBox(height: 8),
-              Center(
-                child: Container(
-                  width: 38,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: Colors.grey.shade400,
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                ),
-              ),
+              const PegadorFolha(),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
                 child: Row(
@@ -118,7 +110,9 @@ class ResumoGrupoLancamentosBottomSheet extends StatelessWidget {
                               subtituloGrupo!,
                               style: TextStyle(
                                 fontSize: 12,
-                                color: Colors.grey.shade700,
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
                               ),
                             ),
                         ],
@@ -132,7 +126,10 @@ class ResumoGrupoLancamentosBottomSheet extends StatelessWidget {
                 child: Text(
                   '${lancamentos.length} lançamento'
                   '${lancamentos.length == 1 ? '' : 's'}',
-                  style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ),
               const SizedBox(height: 8),
@@ -169,7 +166,9 @@ class ResumoGrupoLancamentosBottomSheet extends StatelessWidget {
                               extra,
                               style: TextStyle(
                                 fontSize: 11,
-                                color: Colors.grey.shade600,
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
                               ),
                             ),
                         ],
