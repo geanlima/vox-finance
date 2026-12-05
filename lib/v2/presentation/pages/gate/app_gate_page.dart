@@ -26,13 +26,14 @@ class _AppGatePageState extends State<AppGatePage> with WidgetsBindingObserver {
   bool _loading = true;
   bool _isLogged = false;
 
-  /// No navegador a sessão do Firebase responde na hora. Os 12s eram para o
-  /// Android, e na web deixavam a tela "Restaurando sua sessão" parada.
+  /// O IndexedDB do Firebase no navegador às vezes responde depois do primeiro
+  /// frame. 400 ms tratava isso como "não logado" e abria a tela de login
+  /// mesmo com a conta ainda salva.
   Duration get _authWait =>
-      kIsWeb ? const Duration(seconds: 2) : const Duration(seconds: 12);
+      kIsWeb ? const Duration(seconds: 8) : const Duration(seconds: 12);
 
   Duration get _authGrace =>
-      kIsWeb ? const Duration(milliseconds: 400) : const Duration(seconds: 2);
+      kIsWeb ? const Duration(seconds: 5) : const Duration(seconds: 2);
 
   Future<User?> _getFirebaseUserWithWarmup({
     // No cold start, o primeiro evento de authStateChanges pode ser null antes
@@ -88,10 +89,30 @@ class _AppGatePageState extends State<AppGatePage> with WidgetsBindingObserver {
   /// A tela continua lendo o banco local. Esta rodada só existe para o
   /// navegador e o celular ficarem com as mesmas linhas. Sem login do
   /// Firebase não há dono para as linhas, então não há o que sincronizar.
+  ///
+  /// No celular e no site a sessão gravada entra na hora. O Firebase pode
+  /// ainda estar restaurando a conta; a sincronização espera essa conta
+  /// em vez de desistir e mandar o usuário de volta ao login.
   void _sincronizarConta() {
+    unawaited(_sincronizarQuandoTiverConta());
+  }
+
+  Future<void> _sincronizarQuandoTiverConta() async {
     if (!Sync.configurado) return;
-    if (FirebaseAuth.instance.currentUser == null) return;
-    unawaited(Sync.agora());
+    final loginType = await SessionService.instance.getLoginType();
+    if (loginType != 'firebase') return;
+
+    final user = FirebaseAuth.instance.currentUser ??
+        await _getFirebaseUserWithWarmup(
+          streamTimeout: _authWait,
+          graceAfterNullEvent: _authGrace,
+        );
+    if (user == null || !mounted) return;
+    await SessionService.instance.saveLogin(
+      loginType: 'firebase',
+      uid: user.uid,
+    );
+    await Sync.agora();
   }
 
   Future<void> _boot() async {
@@ -119,23 +140,10 @@ class _AppGatePageState extends State<AppGatePage> with WidgetsBindingObserver {
     // Login local segue só por prefs
     if (logged && loginType == 'local') return true;
 
-    // Login Firebase: aguarda restauração da sessão (pode demorar no cold start).
-    // Não depende apenas da flag em prefs, porque o Firebase precisa restaurar o usuário.
-    if (logged && loginType == 'firebase') {
-      final fbUser = await _getFirebaseUserWithWarmup(
-        streamTimeout: _authWait,
-        graceAfterNullEvent: _authGrace,
-      );
-      if (fbUser != null) {
-        await SessionService.instance.saveLogin(
-          loginType: 'firebase',
-          uid: fbUser.uid,
-        );
-        return true;
-      }
-      // Se não restaurou, considera como não logado (vai para login).
-      return false;
-    }
+    // Google já gravado no celular ou no navegador. Entrar na hora.
+    // Esperar o Firebase aqui fazia a tela de login aparecer de novo
+    // sempre que o app ou o site abria.
+    if (logged && loginType == 'firebase') return true;
 
     // Caso padrão: tenta firebase também (ex.: migração/primeiro uso).
     final fbUser = await _getFirebaseUserWithWarmup(

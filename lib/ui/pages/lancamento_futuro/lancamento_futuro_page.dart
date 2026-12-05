@@ -20,6 +20,14 @@ import 'package:vox_finance/ui/core/theme/app_theme.dart';
 class LancamentosFuturosPage extends StatefulWidget {
   const LancamentosFuturosPage({super.key});
 
+  /// O nome da rota, declarado aqui e nao escrito a mao em quem navega.
+  ///
+  /// Esta pagina ficou fora do mapa de rotas de `main_v1.dart` enquanto a
+  /// Home a chamava por uma string literal: sem `onUnknownRoute`, o
+  /// `pushNamed` derrubava a rota atual e nao punha nada no lugar -- tela
+  /// preta ate fechar o app.
+  static const routeName = '/lancamentos-futuros';
+
   @override
   State<LancamentosFuturosPage> createState() => _LancamentosFuturosPageState();
 }

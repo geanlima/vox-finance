@@ -25,6 +25,7 @@ import 'package:vox_finance/ui/data/modules/categorias/categoria_personalizada_r
 import 'package:vox_finance/ui/data/modules/categorias/subcategoria_personalizada_repository.dart';
 import 'package:vox_finance/ui/data/modules/metricas/metrica_limite_repository.dart';
 import 'package:vox_finance/ui/pages/home/home_blocos.dart';
+import 'package:vox_finance/ui/pages/home/widgets/resumo_mes_card.dart';
 import 'package:vox_finance/ui/pages/home/home_config_page.dart';
 import 'package:vox_finance/ui/pages/home/home_voice.dart';
 import 'package:vox_finance/ui/data/database/database_initializer.dart';
@@ -122,6 +123,12 @@ class HomeDashboardPage extends StatefulWidget {
   @override
   State<HomeDashboardPage> createState() => _HomeDashboardPageState();
 }
+
+/// A rota do grafico completo, registrada em `main_v1.dart`.
+///
+/// A `GraficosPage` nao expoe `routeName` como as outras paginas; a string
+/// fica nomeada aqui para nao ficar solta no meio do build.
+const String _rotaGraficos = '/graficos';
 
 class _HomeDashboardPageState extends State<HomeDashboardPage> {
   final _contaRepo = ContaPagarRepository();
@@ -1074,6 +1081,10 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
   /// esconder um bloco deixaria um buraco de 12px no lugar dele.
   List<Widget> _cardsVisiveis(BuildContext context) {
     return [
+      // Primeiro da lista: e o card de olhar rapido, o que responde "como
+      // esta o mes" sem abrir mais nada.
+      if (_mostrar(BlocoHome.resumoMes))
+        ResumoMesCard(onTap: () => _goMain(_rotaGraficos)),
       if (_mostrar(BlocoHome.orcamento)) _orcamentoMesCard(context),
       if (_mostrar(BlocoHome.faturasCartao)) _faturasCartaoCard(context),
       if (_mostrar(BlocoHome.alertasMetricas) && _alertasMetricas.isNotEmpty)

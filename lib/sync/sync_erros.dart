@@ -12,6 +12,13 @@ sealed class SyncErro implements Exception {
   final String mensagem;
   const SyncErro(this.mensagem);
 
+  /// O mesmo erro em uma frase que diga ao usuario o que fazer.
+  ///
+  /// [mensagem] e para log e para a tela de Parametros, onde quem le sabe o
+  /// que e um 401. Isto e para o aviso que aparece no meio do uso: "HTTP 401"
+  /// nao ajuda ninguem a descobrir que precisa entrar na conta de novo.
+  String get paraUsuario;
+
   @override
   String toString() => 'SyncErro: $mensagem';
 }
@@ -22,6 +29,10 @@ sealed class SyncErro implements Exception {
 /// na conta.
 class SyncSemSessao extends SyncErro {
   const SyncSemSessao([super.mensagem = 'sem sessao valida']);
+
+  @override
+  String get paraUsuario =>
+      'Entre de novo na sua conta para sincronizar com os outros aparelhos.';
 }
 
 /// A API respondeu, mas com erro.
@@ -32,6 +43,17 @@ class SyncErroHttp extends SyncErro {
   SyncErroHttp(this.status, this.corpo)
       : super('HTTP $status: '
             '${corpo.length > 300 ? corpo.substring(0, 300) : corpo}');
+
+  @override
+  String get paraUsuario => switch (status) {
+        401 || 403 =>
+          'A sincronizacao foi recusada. Entre de novo na sua conta.',
+        404 =>
+          'O endereco da sincronizacao nao respondeu. Confira a URL em '
+              'Configuracao > Parametros.',
+        _ => 'A sincronizacao falhou no servidor (HTTP $status). '
+            'Vai tentar de novo na proxima rodada.',
+      };
 }
 
 /// Nao deu para falar com a API (sem rede, servidor fora, timeout).
@@ -40,6 +62,10 @@ class SyncErroHttp extends SyncErro {
 /// nao e erro, e so "mais tarde".
 class SyncSemRede extends SyncErro {
   const SyncSemRede([super.mensagem = 'API inalcancavel']);
+
+  @override
+  String get paraUsuario => 'Sem conexao com o servidor de sincronizacao. '
+      'O que voce gravou fica aqui e sobe na proxima rodada.';
 }
 
 /// Outra pessoa logou neste aparelho sem o banco ter sido limpo.
@@ -54,4 +80,9 @@ class SyncDonoDiferente extends SyncErro {
   SyncDonoDiferente(this.donoDoBanco, this.donoLogado)
       : super('o banco local pertence a outra conta ($donoDoBanco), e quem '
             'esta logado e $donoLogado');
+
+  @override
+  String get paraUsuario =>
+      'Este aparelho guarda dados de outra conta. Limpe o historico antes de '
+      'sincronizar, em Configuracao > Limpar historico.';
 }

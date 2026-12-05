@@ -11,6 +11,7 @@ import 'package:vox_finance/ui/pages/auth/login_unificado_page.dart';
 import 'package:vox_finance/ui/pages/home/home_dashboard_page.dart';
 import 'package:vox_finance/ui/pages/home/home_config_page.dart';
 import 'package:vox_finance/ui/pages/home/home_page.dart';
+import 'package:vox_finance/ui/pages/lancamento_futuro/lancamento_futuro_page.dart';
 import 'package:vox_finance/ui/pages/categorias/categorias_personalizadas_page.dart';
 import 'package:vox_finance/ui/pages/categorias/subcategorias_personalizadas_page.dart';
 import 'package:vox_finance/ui/pages/metricas/metricas_page.dart';
@@ -78,6 +79,7 @@ class VoxFinanceApp extends StatelessWidget {
               themeMode: themeController.themeMode,
               initialRoute: '/gate',
               routes: _routes(),
+              onUnknownRoute: _rotaDesconhecida,
               builder: (context, child) => _AtualizaAposSync(
                 child: child ?? const SizedBox.shrink(),
               ),
@@ -88,12 +90,56 @@ class VoxFinanceApp extends StatelessWidget {
     );
   }
 
+  /// Rede de seguranca para um nome que nao esta em [_routes].
+  ///
+  /// Sem isto o Navigator tira a tela atual e nao poe nada no lugar: o app
+  /// fica preto e so volta fechando e abrindo. Com 34 rotas num mapa escrito
+  /// a mao, uma faltar de novo e questao de tempo -- melhor uma tela que diz
+  /// o que aconteceu do que um app morto.
+  static Route<dynamic> _rotaDesconhecida(RouteSettings settings) {
+    return MaterialPageRoute<void>(
+      settings: settings,
+      builder: (context) => Scaffold(
+        appBar: AppBar(title: const Text('Tela não encontrada')),
+        body: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(Icons.wrong_location_outlined, size: 48),
+              const SizedBox(height: 12),
+              Text(
+                'A tela "${settings.name}" não está registrada no aplicativo.',
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Seus dados estão salvos. Isto é um erro do aplicativo, '
+                'não uma falha no que você lançou.',
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 20),
+              FilledButton.icon(
+                onPressed: () => Navigator.of(context)
+                    .pushNamedAndRemoveUntil('/', (r) => false),
+                icon: const Icon(Icons.home_outlined),
+                label: const Text('Voltar para a Home'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   static Map<String, WidgetBuilder> _routes() {
     return {
       '/gate': (_) => const AuthGatePage(),
       '/login': (_) => const LoginUnificadoPage(),
       '/': (_) => const HomeDashboardPage(),
       '/lancamentos': (_) => const HomePage(),
+      LancamentosFuturosPage.routeName: (_) => const LancamentosFuturosPage(),
       HomeConfigPage.routeName: (_) => const HomeConfigPage(),
 
       '/categorias-personalizadas': (_) => const CategoriasPersonalizadasPage(),
@@ -155,6 +201,14 @@ class _AtualizaAposSyncState extends State<_AtualizaAposSync> {
   void initState() {
     super.initState();
     Sync.ouvir(_quandoSync);
+
+    // A rodada que roda no boot termina antes desta tela existir, entao a
+    // falha dela nao passou por [_quandoSync]. Sem isto ela se perde, e o
+    // usuario fica sem nenhuma pista de por que o lancamento feito no
+    // navegador nao chegou no celular.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _avisarFalha(Sync.consumirFalhaPendente());
+    });
   }
 
   @override
@@ -163,13 +217,32 @@ class _AtualizaAposSyncState extends State<_AtualizaAposSync> {
     super.dispose();
   }
 
+  /// Mostra a falha em linguagem de gente, se houver o que mostrar.
+  ///
+  /// [SyncSemRede] e [SyncSemSessao] ficam caladas de proposito: sao os dois
+  /// estados normais aqui -- sem rede agora, ou entrou pelo login local, sem
+  /// conta Google. Avisar a cada gravacao ensinaria o usuario a ignorar o
+  /// aviso, inclusive o que importa. As duas continuam aparecendo quando ele
+  /// mesmo pede o sync, no menu ou em Parametros.
+  void _avisarFalha(SyncErro? erro) {
+    if (!mounted || erro == null) return;
+    if (erro is SyncSemRede || erro is SyncSemSessao) return;
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      SnackBar(
+        content: Text(erro.paraUsuario),
+        duration: const Duration(seconds: 6),
+      ),
+    );
+  }
+
   void _quandoSync(ResultadoSync r) {
     if (!mounted) return;
     final messenger = ScaffoldMessenger.maybeOf(context);
     if (!r.ok) {
-      messenger?.showSnackBar(
-        SnackBar(content: Text('Sync falhou: ${r.erro!.mensagem}')),
-      );
+      // Avisando aqui e agora: nao deixa a falha pendente para o proximo
+      // [initState] avisar de novo.
+      Sync.consumirFalhaPendente();
+      _avisarFalha(r.erro);
     } else if (r.baixou > 0) {
       messenger?.showSnackBar(
         SnackBar(

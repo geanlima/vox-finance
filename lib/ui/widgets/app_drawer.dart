@@ -567,6 +567,24 @@ class _AppDrawerState extends State<AppDrawer> {
                   ),
                 ),
                 onTap: _sincronizar,
+              )
+            // Sem URL o app não fala com a API nenhuma vez, e antes disto o
+            // menu simplesmente não mostrava nada -- o aparelho ficava fora
+            // do sync sem nada na tela dizendo isso. Daqui já dá para ir
+            // configurar.
+            else
+              ListTile(
+                leading: Icon(Icons.sync_disabled, color: cs.onSurfaceVariant),
+                title: const Text('Sincronização desligada'),
+                subtitle: Text(
+                  'Informe a URL em Parâmetros para ver aqui o que você '
+                  'lançou nos outros aparelhos',
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: cs.onBackground.withOpacity(0.6),
+                  ),
+                ),
+                onTap: () => _go(ParametrosPage.routeName),
               ),
 
                 ],

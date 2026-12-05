@@ -9,6 +9,15 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// para outro bloco, em silencio. A chave nunca deve ser renomeada; o nome do
 /// enum e o titulo, sim.
 enum BlocoHome {
+  resumoMes(
+    chave: 'resumo_mes',
+    titulo: 'Gastos do mês',
+    descricao:
+        'Pizza das despesas por categoria, com quanto do mês veio de parcelas '
+        'e quanto de lançamentos novos. Passe numa fatia para ver o valor e o '
+        'percentual; toque no título para o gráfico completo.',
+    icone: Icons.pie_chart_outline,
+  ),
   orcamento(
     chave: 'orcamento',
     titulo: 'Orçamento do mês',

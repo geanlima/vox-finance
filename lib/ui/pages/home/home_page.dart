@@ -25,6 +25,7 @@ import 'package:vox_finance/ui/widgets/lancamento_list.dart';
 import 'package:vox_finance/ui/widgets/app_drawer.dart';
 import 'package:vox_finance/ui/pages/home/models/filtro_detalhe_resumo_home.dart';
 import 'package:vox_finance/ui/pages/home/widgets/resumo_gastos_dia_bottom_sheet.dart';
+import 'package:vox_finance/ui/pages/lancamento_futuro/lancamento_futuro_page.dart';
 
 import 'home_ocr.dart';
 import 'home_voice.dart';
@@ -409,7 +410,7 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _abrirLancamentosFuturos() async {
-    await Navigator.pushNamed(context, '/lancamentos-futuros');
+    await Navigator.pushNamed(context, LancamentosFuturosPage.routeName);
     await _carregarDoBanco(); // ao voltar, atualiza o dia selecionado
   }
 

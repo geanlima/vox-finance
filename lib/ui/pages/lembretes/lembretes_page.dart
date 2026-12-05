@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:vox_finance/sync/sync.dart';
 import 'package:flutter_slidable/flutter_slidable.dart';
 import 'package:intl/intl.dart';
 import 'package:vox_finance/ui/data/models/lembrete.dart';
@@ -27,6 +30,18 @@ class _LembretesPageState extends State<LembretesPage> {
   @override
   void initState() {
     super.initState();
+    Sync.ouvir(_quandoSync);
+    _load();
+  }
+
+  @override
+  void dispose() {
+    Sync.esquecer(_quandoSync);
+    super.dispose();
+  }
+
+  void _quandoSync(ResultadoSync r) {
+    if (!mounted || r.baixou <= 0) return;
     _load();
   }
 
@@ -150,7 +165,10 @@ class _LembretesPageState extends State<LembretesPage> {
       },
     );
 
-    if (ok == true) await _load();
+    if (ok == true) {
+      await _load();
+      unawaited(Sync.agora());
+    }
   }
 
   Future<void> _delete(Lembrete item) async {
@@ -175,6 +193,43 @@ class _LembretesPageState extends State<LembretesPage> {
     if (ok != true) return;
     await _repo.deletar(item.id!);
     await _load();
+    unawaited(Sync.agora());
+  }
+
+  /// Data e descricao em linhas separadas, com respiro entre elas.
+  ///
+  /// Antes as duas vinham num Text so, unidas por uma quebra de linha: sem
+  /// espaco entre elas e com a descricao do mesmo peso da data, o tile virava
+  /// um paragrafo cinza onde nada se destacava.
+  Widget _subtitulo(BuildContext context, Lembrete it) {
+    final cs = Theme.of(context).colorScheme;
+    final descricao = it.descricao?.trim() ?? '';
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const SizedBox(height: 4),
+        Text(
+          _fmt.format(it.dataHora),
+          style: TextStyle(
+            color: cs.onSurfaceVariant,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        if (descricao.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          Text(
+            descricao,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: cs.onSurfaceVariant.withValues(alpha: 0.85),
+            ),
+          ),
+        ],
+      ],
+    );
   }
 
   @override
@@ -214,9 +269,16 @@ class _LembretesPageState extends State<LembretesPage> {
                     rotuloAcao: 'Criar lembrete',
                     onAcao: _openForm,
                   )
-                : ListView.builder(
-                    padding: listViewPaddingWithBottomInset(context, const EdgeInsets.all(12)),
+                // `separated`, e nao `builder`: o `cardTheme` do app zera a
+                // margem do Card, entao sem separador os lembretes encostam
+                // um no outro e a lista vira um bloco so.
+                : ListView.separated(
+                    padding: listViewPaddingWithBottomInset(
+                      context,
+                      const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                    ),
                     itemCount: _items.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 10),
                     itemBuilder: (_, i) {
                       final it = _items[i];
                       final danger = Theme.of(context).colorScheme.error;
@@ -233,6 +295,7 @@ class _LembretesPageState extends State<LembretesPage> {
                                 if (it.id == null) return;
                                 await _repo.marcarConcluido(it.id!, !it.concluido);
                                 await _load();
+                                unawaited(Sync.agora());
                               },
                               backgroundColor: it.concluido
                                   ? VoxCores.of(context).atencao
@@ -266,6 +329,12 @@ class _LembretesPageState extends State<LembretesPage> {
                         ),
                         child: Card(
                           child: ListTile(
+                            // A data e a descricao empilhadas enchem o tile;
+                            // com o padding padrao o texto encosta na borda.
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 10,
+                            ),
                             leading: Icon(
                               it.concluido ? Icons.check_circle : Icons.notifications_active_outlined,
                               color: it.concluido ? Theme.of(context).colorScheme.primary : null,
@@ -273,14 +342,11 @@ class _LembretesPageState extends State<LembretesPage> {
                             title: Text(
                               it.titulo,
                               style: TextStyle(
+                                fontWeight: FontWeight.w700,
                                 decoration: it.concluido ? TextDecoration.lineThrough : null,
                               ),
                             ),
-                            subtitle: Text(
-                              '${_fmt.format(it.dataHora)}${(it.descricao?.isNotEmpty ?? false) ? '\n${it.descricao}' : ''}',
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                            ),
+                            subtitle: _subtitulo(context, it),
                             onTap: () => _openForm(item: it),
                           ),
                         ),

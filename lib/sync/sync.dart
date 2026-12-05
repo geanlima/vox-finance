@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:sqflite/sqflite.dart';
 
 import '../ui/data/service/db_service.dart';
@@ -50,6 +52,61 @@ abstract final class Sync {
     _ouvintes.remove(ouvinte);
   }
 
+  /// O que a ultima rodada devolveu. `null` antes da primeira.
+  static ResultadoSync? ultimo;
+
+  static bool _falhaPendente = false;
+
+  /// Devolve, uma vez so, a falha que ninguem mostrou ao usuario ainda.
+  ///
+  /// A rodada do boot acaba antes da V1 montar, entao o `ouvir` dela nao
+  /// estava registrado para receber a falha. Sem isto, um sync que morreu em
+  /// 401 ou em "dono diferente" nao deixa rastro: o usuario so ve que o
+  /// lancamento do outro aparelho nao chegou.
+  static SyncErro? consumirFalhaPendente() {
+    if (!_falhaPendente) return null;
+    _falhaPendente = false;
+    return ultimo?.erro;
+  }
+
+  static Timer? _agendado;
+  static bool _emRodada = false;
+  static bool _pedidoDuranteRodada = false;
+
+  /// Espera entre a ultima gravacao e a rodada agendada.
+  ///
+  /// Salvar um lancamento parcelado grava dezenas de linhas em sequencia; sem
+  /// a espera, cada uma pediria uma rodada propria.
+  static Duration esperaDoAgendamento = const Duration(seconds: 3);
+
+  /// Pede uma rodada "em instantes", juntando as gravacoes proximas numa so.
+  ///
+  /// E o que os repositorios chamam depois de gravar. Sem isto, uma linha
+  /// criada aqui so subia na proxima abertura do app -- e era por isso que o
+  /// lancamento feito no navegador nao aparecia no celular.
+  static void agendar() {
+    if (!configurado) return;
+    _agendado?.cancel();
+    _agendado = Timer(esperaDoAgendamento, _dispararAgendado);
+  }
+
+  /// Cancela a rodada agendada, se houver. Para logout e para teste.
+  static void cancelarAgendamento() {
+    _agendado?.cancel();
+    _agendado = null;
+  }
+
+  static void _dispararAgendado() {
+    _agendado = null;
+    // Uma rodada em andamento ja vai subir o que acabou de ser gravado; se
+    // ela passou da fase de envio, o pedido volta na saida dela.
+    if (_emRodada) {
+      _pedidoDuranteRodada = true;
+      return;
+    }
+    unawaited(agora());
+  }
+
   /// Passa a usar [url]. Vazio desliga o sync. Descarta o cliente antigo.
   static void usarUrl(String url) {
     final n = url.trim().replaceAll(RegExp(r'/+$'), '');
@@ -95,15 +152,31 @@ abstract final class Sync {
         ),
       );
     }
-    final r = await m.sincronizar();
+    _emRodada = true;
+    final ResultadoSync r;
+    try {
+      r = await m.sincronizar();
+    } finally {
+      _emRodada = false;
+    }
+
+    ultimo = r;
+    if (!r.ok) _falhaPendente = true;
+
     for (final ouvinte in List<void Function(ResultadoSync)>.of(_ouvintes)) {
       ouvinte(r);
+    }
+
+    if (_pedidoDuranteRodada) {
+      _pedidoDuranteRodada = false;
+      agendar();
     }
     return r;
   }
 
   /// Solta o cliente HTTP. Para teste e para logout.
   static void descartar() {
+    cancelarAgendamento();
     _transporte?.fechar();
     _transporte = null;
     _motor = null;

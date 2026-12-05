@@ -97,11 +97,8 @@ class _LoginUnificadoPageState extends State<LoginUnificadoPage> {
         return;
       }
 
-      if (_rememberMe) {
-        await SessionService.instance.saveLogin(loginType: 'local');
-      } else {
-        await SessionService.instance.clearLogin();
-      }
+      await SessionService.instance.saveLogin(loginType: 'local');
+      await SessionService.instance.setRememberMePreference(true);
 
       _show("Login efetuado com sucesso.");
       await _goNextAfterLogin();
