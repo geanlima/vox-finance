@@ -102,7 +102,6 @@ class _SelecionarLancamentoAssociacaoPageState
         children: [
           Card(
             margin: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-            elevation: 0,
             color: cs.surfaceContainerHighest.withOpacity(0.55),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
@@ -189,7 +188,6 @@ class _SelecionarLancamentoAssociacaoPageState
                           final hora = _fmtHora.format(l.dataHora);
 
                           return Card(
-                            elevation: 1,
                             child: ListTile(
                               enabled: !bloqueado,
                               leading: Container(

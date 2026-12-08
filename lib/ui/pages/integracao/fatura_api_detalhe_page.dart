@@ -120,7 +120,6 @@ class FaturaApiDetalhePage extends StatelessWidget {
                       itemBuilder: (ctx, i) {
                         final l = fatura.lancamentos[i];
                         return Card(
-                          elevation: 1,
                           child: Padding(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 14,

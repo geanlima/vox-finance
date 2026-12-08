@@ -74,6 +74,9 @@ web/.firebase/
 *.lock
 pubspec.lock
 
+# Senha do Postgres e usuario do Docker Hub. Fica na maquina e no servidor.
+.env
+
 #############################
 # Isar (arquivos gerados)
 #############################
@@ -82,3 +85,12 @@ pubspec.lock
 
 # Arquivos de schema gerados (pode manter se quiser)
 # uncomment se preferir ignorar tudo relacionado
+
+#############################
+# .NET (build da API)
+#############################
+# Sao 178 arquivos gerados -- dll, pdb, exe e caches. Versionados, toda
+# compilacao da API sujava o `git status` e escondia a mudanca de verdade
+# no meio do ruido.
+**/bin/
+**/obj/

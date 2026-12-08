@@ -15,19 +15,21 @@
   <base href="$FLUTTER_BASE_HREF">
 
   <meta charset="UTF-8">
+  <meta name="google-signin-client_id" content="202142787204-ncee5bav9ain0vsn43fcfh65vmm21gbq.apps.googleusercontent.com">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="A new Flutter project.">
+  <meta name="description" content="Vox Finance: controle de gastos, cartoes, parcelamentos e conta do bar.">
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <meta name="apple-mobile-web-app-title" content="vox_finance">
+  <meta name="apple-mobile-web-app-title" content="Vox Finance">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
 
   <!-- Favicon -->
-  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="icon" type="image/png" href="favicon.png?v=2">
 
-  <title>vox_finance</title>
+  <title>Vox Finance</title>
+  <meta name="theme-color" content="#3C82C4">
   <link rel="manifest" href="manifest.json">
   
   
@@ -102,16 +104,21 @@
     function removeSplashFromWeb() {
       document.getElementById("splash")?.remove();
       document.getElementById("splash-branding")?.remove();
+      document.getElementById("vox-boot")?.remove();
+      document.getElementById("vox-boot-error")?.remove();
       document.body.style.background = "transparent";
     }
   </script>
 </head>
 <body>
-  
-  
-  
-  
-  
+  <p id="vox-boot" style="font-family:sans-serif;color:#14532d;text-align:center;margin-top:40vh">Carregando VoxFinance...</p>
+  <p id="vox-boot-error" style="font-family:sans-serif;color:#b91c1c;text-align:center"></p>
+  <script>
+    window.addEventListener('error', function (event) {
+      var el = document.getElementById('vox-boot-error');
+      if (el) el.textContent = String(event.message || event.error || 'Erro ao abrir o app');
+    });
+  </script>
   <script src="flutter_bootstrap.js" async=""></script>
 
 

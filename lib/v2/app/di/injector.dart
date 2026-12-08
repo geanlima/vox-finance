@@ -21,6 +21,12 @@ import '../../infrastructure/repositories/notas_rapidas_repository.dart';
 class InjectorV2 {
   static late final DbServiceV2 db;
 
+  static bool _inicializado = false;
+
+  /// Indica se [init] ja terminou. Permite checar `db` sem risco de
+  /// LateInitializationError em telas alcancadas pela shell V1.
+  static bool get inicializado => _inicializado;
+
   static late final NotasRapidasRepository notasRepo;
   static late final VencimentosRepository vencimentosRepo;
   static late final BalancoRepository balancoRepo;
@@ -65,5 +71,7 @@ class InjectorV2 {
     investimentosRepo = InvestimentosRepository(db.db);
 
     await categoriasRepo.seedPadraoSeVazio();
+
+    _inicializado = true;
   }
 }

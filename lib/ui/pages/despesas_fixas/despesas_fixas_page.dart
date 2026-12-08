@@ -16,6 +16,8 @@ import 'package:vox_finance/ui/data/modules/contas_pagar/conta_pagar_repository.
 import 'package:vox_finance/ui/data/modules/despesas_fixas/despesa_fixa_repository.dart';
 import 'package:vox_finance/ui/widgets/app_drawer.dart';
 import 'package:vox_finance/ui/core/layout/list_scroll_padding.dart';
+import 'package:vox_finance/ui/widgets/vox_empty_state.dart';
+import 'package:vox_finance/ui/core/theme/app_theme.dart';
 
 class DespesasFixasPage extends StatefulWidget {
   const DespesasFixasPage({super.key});
@@ -64,8 +66,23 @@ class _DespesasFixasPageState extends State<DespesasFixasPage> {
     return raw[0].toUpperCase() + raw.substring(1);
   }
 
+  /// O dia de vencimento desta despesa já passou no mês corrente?
+  ///
+  /// É o que separa "ainda vou pagar" de "está atrasado" — e só o segundo
+  /// ganha a cor de erro. Um mês com menos dias que o `diaVencimento` (dia 31
+  /// em fevereiro) conta como vencido no último dia do mês, que é quando a
+  /// cobrança de fato cai.
+  bool _jaVenceuNoMes(int diaVencimento) {
+    final hoje = DateTime.now();
+    final ultimoDiaDoMes = DateTime(hoje.year, hoje.month + 1, 0).day;
+    final dia = diaVencimento.clamp(1, ultimoDiaDoMes);
+    return hoje.day > dia;
+  }
+
   String _subtituloSituacaoMes(DespesaFixaMesLinha linha) {
-    final mes = _mesEtiqueta(linha.conta?.dataVencimento ?? _resumo!.mesReferencia);
+    final mes = _mesEtiqueta(
+      linha.conta?.dataVencimento ?? _resumo!.mesReferencia,
+    );
     switch (linha.situacao) {
       case DespesaFixaSituacaoMes.inativa:
         return '$mes: Inativa (não entra no fechamento)';
@@ -81,9 +98,14 @@ class _DespesasFixasPageState extends State<DespesasFixasPage> {
   Future<void> _openForm({DespesaFixa? item}) async {
     final descCtrl = TextEditingController(text: item?.descricao ?? '');
     final valorCtrl = TextEditingController(
-      text: item != null ? item.valor.toStringAsFixed(2).replaceAll('.', ',') : '',
+      text:
+          item != null
+              ? item.valor.toStringAsFixed(2).replaceAll('.', ',')
+              : '',
     );
-    final diaCtrl = TextEditingController(text: (item?.diaVencimento ?? 10).toString());
+    final diaCtrl = TextEditingController(
+      text: (item?.diaVencimento ?? 10).toString(),
+    );
     FormaPagamento? forma = item?.formaPagamento;
     bool ativo = item?.ativo ?? true;
     bool auto = item?.gerarAutomatico ?? true;
@@ -105,114 +127,125 @@ class _DespesasFixasPageState extends State<DespesasFixasPage> {
                 left: 16,
                 right: 16,
                 top: 8,
-                bottom:
-                    mq.viewInsets.bottom + mq.viewPadding.bottom + 28,
+                bottom: mq.viewInsets.bottom + mq.viewPadding.bottom + 28,
               ),
               child: SingleChildScrollView(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     TextField(
-                    controller: descCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Descrição',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: valorCtrl,
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    decoration: const InputDecoration(
-                      labelText: 'Valor',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: diaCtrl,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: 'Dia de vencimento (1..31)',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  DropdownButtonFormField<FormaPagamento?>(
-                    initialValue: forma,
-                    items: [
-                      const DropdownMenuItem<FormaPagamento?>(
-                        value: null,
-                        child: Text('Forma de pagamento (opcional)'),
+                      controller: descCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Descrição',
+                        border: OutlineInputBorder(),
                       ),
-                      ...FormaPagamento.values.map(
-                        (f) => DropdownMenuItem<FormaPagamento?>(
-                          value: f,
-                          child: Text(f.label),
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: valorCtrl,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      decoration: const InputDecoration(
+                        labelText: 'Valor',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: diaCtrl,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        labelText: 'Dia de vencimento (1..31)',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    DropdownButtonFormField<FormaPagamento?>(
+                      initialValue: forma,
+                      items: [
+                        const DropdownMenuItem<FormaPagamento?>(
+                          value: null,
+                          child: Text('Forma de pagamento (opcional)'),
                         ),
-                      ),
-                    ],
-                    onChanged: (v) => setModal(() => forma = v),
-                    decoration: const InputDecoration(
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                  SwitchListTile(
-                    value: ativo,
-                    onChanged: (v) => setModal(() => ativo = v),
-                    title: const Text('Ativa'),
-                  ),
-                  SwitchListTile(
-                    value: auto,
-                    onChanged: (v) => setModal(() => auto = v),
-                    title: const Text('Gerar automaticamente na virada do mês'),
-                  ),
-                  const SizedBox(height: 8),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton(
-                      onPressed: () async {
-                        final desc = descCtrl.text.trim();
-                        final valor = double.tryParse(
-                          valorCtrl.text.trim().replaceAll('.', '').replaceAll(',', '.'),
-                        );
-                        final dia = int.tryParse(diaCtrl.text.trim());
-                        if (desc.isEmpty ||
-                            valor == null ||
-                            valor < 0 ||
-                            dia == null ||
-                            dia < 1 ||
-                            dia > 31) {
-                          ScaffoldMessenger.of(ctx).showSnackBar(
-                            const SnackBar(content: Text('Preencha descrição, valor e dia válidos.')),
-                          );
-                          return;
-                        }
-
-                        final retId = await _repo.salvar(
-                          DespesaFixa(
-                            id: item?.id,
-                            descricao: desc,
-                            valor: valor,
-                            diaVencimento: dia,
-                            formaPagamento: forma,
-                            ativo: ativo,
-                            gerarAutomatico: auto,
-                            criadoEm: item?.criadoEm ?? DateTime.now(),
+                        ...FormaPagamento.values.map(
+                          (f) => DropdownMenuItem<FormaPagamento?>(
+                            value: f,
+                            child: Text(f.label),
                           ),
-                        );
-                        final idFixa = item?.id ?? retId;
-                        await _contaPagarRepo.atualizarContasAbertasDaDespesaFixa(
-                          idDespesaFixa: idFixa,
-                          valor: valor,
-                          descricao: desc,
-                          formaPagamentoIndex: forma?.index,
-                        );
-                        if (ctx.mounted) Navigator.pop(ctx, true);
-                      },
-                      child: const Text('Salvar'),
+                        ),
+                      ],
+                      onChanged: (v) => setModal(() => forma = v),
+                      decoration: const InputDecoration(
+                        border: OutlineInputBorder(),
+                      ),
                     ),
-                  ),
+                    SwitchListTile(
+                      value: ativo,
+                      onChanged: (v) => setModal(() => ativo = v),
+                      title: const Text('Ativa'),
+                    ),
+                    SwitchListTile(
+                      value: auto,
+                      onChanged: (v) => setModal(() => auto = v),
+                      title: const Text(
+                        'Gerar automaticamente na virada do mês',
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton(
+                        onPressed: () async {
+                          final desc = descCtrl.text.trim();
+                          final valor = double.tryParse(
+                            valorCtrl.text
+                                .trim()
+                                .replaceAll('.', '')
+                                .replaceAll(',', '.'),
+                          );
+                          final dia = int.tryParse(diaCtrl.text.trim());
+                          if (desc.isEmpty ||
+                              valor == null ||
+                              valor < 0 ||
+                              dia == null ||
+                              dia < 1 ||
+                              dia > 31) {
+                            ScaffoldMessenger.of(ctx).showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                  'Preencha descrição, valor e dia válidos.',
+                                ),
+                              ),
+                            );
+                            return;
+                          }
+
+                          final retId = await _repo.salvar(
+                            DespesaFixa(
+                              id: item?.id,
+                              descricao: desc,
+                              valor: valor,
+                              diaVencimento: dia,
+                              formaPagamento: forma,
+                              ativo: ativo,
+                              gerarAutomatico: auto,
+                              criadoEm: item?.criadoEm ?? DateTime.now(),
+                            ),
+                          );
+                          final idFixa = item?.id ?? retId;
+                          await _contaPagarRepo
+                              .atualizarContasAbertasDaDespesaFixa(
+                                idDespesaFixa: idFixa,
+                                valor: valor,
+                                descricao: desc,
+                                formaPagamentoIndex: forma?.index,
+                              );
+                          if (ctx.mounted) Navigator.pop(ctx, true);
+                        },
+                        child: const Text('Salvar'),
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -229,24 +262,104 @@ class _DespesasFixasPageState extends State<DespesasFixasPage> {
     if (item.id == null) return;
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Excluir despesa fixa'),
-        content: Text('Deseja excluir "${item.descricao}"?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancelar'),
+      builder:
+          (ctx) => AlertDialog(
+            title: const Text('Excluir despesa fixa'),
+            content: Text('Deseja excluir "${item.descricao}"?'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Cancelar'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('Excluir'),
+              ),
+            ],
           ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Excluir'),
-          ),
-        ],
-      ),
     );
     if (ok != true) return;
     await _repo.deletar(item.id!);
     await _load();
+  }
+
+  /// Pergunta quanto foi pago, ja sugerindo o valor previsto.
+  ///
+  /// Devolve `null` quando o usuario desiste. O valor vem preenchido porque na
+  /// maioria dos meses ele e o mesmo: quem nao tem nada a corrigir so toca em
+  /// Pagar. Quem tem, corrige o numero ali mesmo, e a diferenca passa a
+  /// aparecer na lista como juro daquele mes.
+  Future<double?> _perguntarValorPago({
+    required DespesaFixa fixa,
+    required DateTime vencimento,
+  }) async {
+    final variavel = fixa.valor == 0;
+    final ctrl = TextEditingController(
+      text: variavel ? '' : fixa.valor.toStringAsFixed(2).replaceAll('.', ','),
+    );
+
+    final valor = await showDialog<double>(
+      context: context,
+      builder: (ctx) {
+        final theme = Theme.of(ctx);
+        return AlertDialog(
+          title: const Text('Marcar como pago?'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(fixa.descricao, style: theme.textTheme.titleSmall),
+              const SizedBox(height: 4),
+              Text(
+                'Vence ${_date.format(vencimento)}\n'
+                'Previsto: ${variavel ? 'variável' : _money.format(fixa.valor)}',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: ctrl,
+                autofocus: variavel,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: const InputDecoration(
+                  labelText: 'Valor pago',
+                  helperText: 'Mude se a conta veio diferente',
+                  border: OutlineInputBorder(),
+                  prefixText: 'R\$ ',
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, null),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () {
+                final lido = double.tryParse(
+                  ctrl.text.trim().replaceAll('.', '').replaceAll(',', '.'),
+                );
+                if (lido == null || lido <= 0) {
+                  ScaffoldMessenger.of(ctx).showSnackBar(
+                    const SnackBar(content: Text('Informe um valor válido.')),
+                  );
+                  return;
+                }
+                Navigator.pop(ctx, lido);
+              },
+              child: const Text('Pagar'),
+            ),
+          ],
+        );
+      },
+    );
+
+    ctrl.dispose();
+    return valor;
   }
 
   Future<void> _pagarMes(DespesaFixa fixa) async {
@@ -260,31 +373,12 @@ class _DespesasFixasPageState extends State<DespesasFixasPage> {
     );
     final venc = DateTime(now.year, now.month, vencDia);
 
-    final bool valorVariavel = fixa.valor == 0;
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) {
-        return AlertDialog(
-          title: const Text('Marcar como pago?'),
-          content: Text(
-            '${fixa.descricao}\n'
-            'Venc: ${_date.format(venc)}\n'
-            'Valor: ${valorVariavel ? 'Variável' : _money.format(fixa.valor)}',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancelar'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Pagar'),
-            ),
-          ],
-        );
-      },
-    );
-    if (ok != true) return;
+    // Um dialogo so, com o valor ja preenchido. Antes eram dois: um perguntava
+    // "pagar?" e o outro so aparecia quando a despesa era variavel -- quem
+    // tinha o valor cadastrado nao conseguia dizer que a conta veio diferente,
+    // que e justamente o caso da luz e do gas.
+    final valorPago = await _perguntarValorPago(fixa: fixa, vencimento: venc);
+    if (valorPago == null) return;
 
     // garantir que a conta do mês exista (auto mensal)
     await _repo.gerarPendenciasDoMes(ref);
@@ -308,51 +402,10 @@ class _DespesasFixasPageState extends State<DespesasFixasPage> {
       return;
     }
 
-    double valorPago = conta.valor;
-    if (valorVariavel) {
-      final ctrl = TextEditingController();
-      final v = await showDialog<double?>(
-        context: context,
-        builder: (ctx) {
-          return AlertDialog(
-            title: const Text('Informe o valor pago'),
-            content: TextField(
-              controller: ctrl,
-              autofocus: true,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(
-                labelText: 'Valor pago',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx, null),
-                child: const Text('Cancelar'),
-              ),
-              FilledButton(
-                onPressed: () {
-                  final parsed = double.tryParse(
-                    ctrl.text.trim().replaceAll('.', '').replaceAll(',', '.'),
-                  );
-                  if (parsed == null || parsed <= 0) {
-                    ScaffoldMessenger.of(ctx).showSnackBar(
-                      const SnackBar(content: Text('Informe um valor válido.')),
-                    );
-                    return;
-                  }
-                  Navigator.pop(ctx, parsed);
-                },
-                child: const Text('Confirmar'),
-              ),
-            ],
-          );
-        },
-      );
-
-      if (v == null) return;
-      valorPago = v;
-    }
+    // O previsto so e gravado se ainda nao houver: em conta anterior a v68 ele
+    // vem nulo, e o valor que esta la antes do pagamento e a melhor previsao
+    // que existe. Gravar depois de pago apagaria a comparacao.
+    conta.valorPrevisto ??= conta.valor;
 
     if (conta.id != null && valorPago != conta.valor) {
       await _contaPagarRepo.atualizarValorParcela(conta.id!, valorPago);
@@ -412,7 +465,9 @@ class _DespesasFixasPageState extends State<DespesasFixasPage> {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
-        content: Text('Mês reaberto. Você pode registrar o pagamento de novo quando quiser.'),
+        content: Text(
+          'Mês reaberto. Você pode registrar o pagamento de novo quando quiser.',
+        ),
       ),
     );
   }
@@ -630,175 +685,248 @@ class _DespesasFixasPageState extends State<DespesasFixasPage> {
         onPressed: () => _openForm(),
         child: const Icon(Icons.add),
       ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : _resumo == null || _resumo!.linhas.isEmpty
-          ? const Center(child: Text('Nenhuma despesa fixa cadastrada.'))
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
-                  child: Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(14),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            _mesEtiqueta(_resumo!.mesReferencia),
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w800,
-                              fontSize: 14,
+      body:
+          _loading
+              ? const Center(child: CircularProgressIndicator())
+              : _resumo == null || _resumo!.linhas.isEmpty
+              ? VoxEmptyState(
+                icone: Icons.home_work_outlined,
+                titulo: 'Nenhuma despesa fixa',
+                descricao:
+                    'Aluguel, internet, mensalidades: cadastre uma vez e o app '
+                    'gera a conta todo mês sozinho.',
+                rotuloAcao: 'Cadastrar despesa fixa',
+                onAcao: _openForm,
+              )
+              : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+                    child: Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(14),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              _mesEtiqueta(_resumo!.mesReferencia),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 14,
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 10),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: _totChip(
-                                  context,
-                                  'Quitado no mês',
-                                  _money.format(_resumo!.totalPago),
-                                  Colors.green.shade700,
+                            const SizedBox(height: 10),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: _totChip(
+                                    context,
+                                    'Quitado no mês',
+                                    _money.format(_resumo!.totalPago),
+                                    Theme.of(context).colorScheme.onSurface,
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: _totChip(
-                                  context,
-                                  'Falta pagar',
-                                  _money.format(_resumo!.totalPendente),
-                                  Colors.orange.shade800,
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: _totChip(
+                                    context,
+                                    'Falta pagar',
+                                    _money.format(_resumo!.totalPendente),
+                                    Theme.of(context).colorScheme.onSurface,
+                                  ),
                                 ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          _totChip(
-                            context,
-                            'Total do mês (quitado + pendente)',
-                            _money.format(_resumo!.totalMes),
-                            Theme.of(context).colorScheme.primary,
-                            fullWidth: true,
-                          ),
-                        ],
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            _totChip(
+                              context,
+                              'Total do mês (quitado + pendente)',
+                              _money.format(_resumo!.totalMes),
+                              Theme.of(context).colorScheme.onSurface,
+                              fullWidth: true,
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
-                ),
-                Expanded(
-                  child: ListView.builder(
-              padding: listViewPaddingWithBottomInset(
-                context,
-                const EdgeInsets.fromLTRB(12, 12, 12, 12),
+                  Expanded(
+                    child: ListView.builder(
+                      padding: listViewPaddingWithBottomInset(
+                        context,
+                        const EdgeInsets.fromLTRB(12, 12, 12, 12),
+                      ),
+                      itemCount: _resumo!.linhas.length,
+                      itemBuilder: (_, i) {
+                        final linha = _resumo!.linhas[i];
+                        final d = linha.fixa;
+                        final theme = Theme.of(context);
+                        final cs = theme.colorScheme;
+                        final vox = VoxCores.of(context);
+                        final primary = cs.primary;
+                        final danger = cs.error;
+                        final podeReabrir = linha.conta?.pago == true;
+                        final diferenca = linha.diferencaDoMes;
+                        return Padding(
+                          // Respiro entre os cartoes. Encostados, a lista do mes vira
+                          // um bloco unico e custa achar onde uma conta termina e a
+                          // seguinte comeca. O espaco fica por fora do Slidable para
+                          // que o fundo colorido da acao acompanhe o cartao, e nao a
+                          // folga entre eles.
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: Slidable(
+                            key: ValueKey(d.id ?? i),
+                            startActionPane: ActionPane(
+                              motion: const DrawerMotion(),
+                              extentRatio: 0.22,
+                              children: [
+                                if (podeReabrir)
+                                  CustomSlidableAction(
+                                    onPressed: (_) => _reabrirMes(linha),
+                                    backgroundColor: vox.atencao,
+                                    borderRadius: BorderRadius.circular(12),
+                                    child: const Icon(
+                                      Icons.undo,
+                                      size: 28,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                else
+                                  CustomSlidableAction(
+                                    onPressed: (_) => _pagarMes(d),
+                                    backgroundColor: vox.receita,
+                                    borderRadius: BorderRadius.circular(12),
+                                    child: const Icon(
+                                      Icons.check_circle,
+                                      size: 28,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                            endActionPane: ActionPane(
+                              motion: const DrawerMotion(),
+                              extentRatio: 0.35,
+                              children: [
+                                CustomSlidableAction(
+                                  onPressed: (_) => _openForm(item: d),
+                                  backgroundColor: theme.colorScheme.surface,
+                                  borderRadius: BorderRadius.circular(12),
+                                  child: Icon(
+                                    Icons.edit,
+                                    size: 28,
+                                    color: primary,
+                                  ),
+                                ),
+                                CustomSlidableAction(
+                                  onPressed: (_) => _delete(d),
+                                  backgroundColor: danger,
+                                  borderRadius: BorderRadius.circular(12),
+                                  child: const Icon(
+                                    Icons.delete,
+                                    size: 28,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            child: Card(
+                              margin: EdgeInsets.zero,
+                              child: ListTile(
+                                title: Text(d.descricao),
+                                isThreeLine: true,
+                                // Em duas linhas separadas, e não num `Text` só: a cor
+                                // do status estava sendo aplicada no subtítulo inteiro,
+                                // e por isso o "Vence dia 1 • Auto mensal" — que é
+                                // agenda, não status — saía laranja em toda a lista.
+                                subtitle: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Vence dia ${d.diaVencimento} • '
+                                      '${d.gerarAutomatico ? 'Auto mensal' : 'Manual'}',
+                                      style: theme.textTheme.bodySmall
+                                          ?.copyWith(
+                                            color: cs.onSurfaceVariant,
+                                          ),
+                                    ),
+                                    Text(
+                                      _subtituloSituacaoMes(linha),
+                                      style: theme.textTheme.bodySmall?.copyWith(
+                                        // Só o que já passou do dia e segue em aberto é
+                                        // vermelho. "Pendente dentro do prazo" é
+                                        // informação, não alarme.
+                                        color:
+                                            linha.situacao ==
+                                                        DespesaFixaSituacaoMes
+                                                            .pendente &&
+                                                    _jaVenceuNoMes(
+                                                      d.diaVencimento,
+                                                    )
+                                                ? cs.error
+                                                : cs.onSurfaceVariant,
+                                      ),
+                                    ),
+                                    // So aparece quando o mes custou diferente do
+                                    // previsto: na maioria das contas os dois valores
+                                    // batem, e repetir "previsto = pago" em toda linha
+                                    // so tiraria atencao das que de fato mudaram.
+                                    if (diferenca != null)
+                                      Text(
+                                        'Previsto '
+                                        '${_money.format(linha.valorPrevistoMes)}'
+                                        ' • ${diferenca > 0 ? '+' : '-'}'
+                                        '${_money.format(diferenca.abs())}'
+                                        '${diferenca > 0 ? ' a mais' : ' a menos'}',
+                                        style: theme.textTheme.bodySmall
+                                            ?.copyWith(
+                                              color:
+                                                  diferenca > 0
+                                                      ? vox.atencao
+                                                      : vox.receita,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                      ),
+                                  ],
+                                ),
+                                trailing: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: [
+                                    Text(
+                                      _money.format(linha.valorReferencia),
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                    // "Ativa" não é dinheiro entrando: a palavra já diz
+                                    // o estado, não precisa de verde.
+                                    Text(
+                                      d.ativo ? 'Ativa' : 'Inativa',
+                                      style: theme.textTheme.bodySmall
+                                          ?.copyWith(
+                                            color: cs.onSurfaceVariant,
+                                          ),
+                                    ),
+                                  ],
+                                ),
+                                onTap: () => _openForm(item: d),
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ],
               ),
-              itemCount: _resumo!.linhas.length,
-              itemBuilder: (_, i) {
-                final linha = _resumo!.linhas[i];
-                final d = linha.fixa;
-                final theme = Theme.of(context);
-                final primary = theme.colorScheme.primary;
-                final danger = Colors.red.shade400;
-                final podeReabrir = linha.conta?.pago == true;
-                return Slidable(
-                  key: ValueKey(d.id ?? i),
-                  startActionPane: ActionPane(
-                    motion: const DrawerMotion(),
-                    extentRatio: 0.22,
-                    children: [
-                      if (podeReabrir)
-                        CustomSlidableAction(
-                          onPressed: (_) => _reabrirMes(linha),
-                          backgroundColor: Colors.orange.shade800,
-                          borderRadius: BorderRadius.circular(12),
-                          child: const Icon(
-                            Icons.undo,
-                            size: 28,
-                            color: Colors.white,
-                          ),
-                        )
-                      else
-                        CustomSlidableAction(
-                          onPressed: (_) => _pagarMes(d),
-                          backgroundColor: Colors.green.shade600,
-                          borderRadius: BorderRadius.circular(12),
-                          child: const Icon(
-                            Icons.check_circle,
-                            size: 28,
-                            color: Colors.white,
-                          ),
-                        ),
-                    ],
-                  ),
-                  endActionPane: ActionPane(
-                    motion: const DrawerMotion(),
-                    extentRatio: 0.35,
-                    children: [
-                      CustomSlidableAction(
-                        onPressed: (_) => _openForm(item: d),
-                        backgroundColor: theme.colorScheme.surface,
-                        borderRadius: BorderRadius.circular(12),
-                        child: Icon(Icons.edit, size: 28, color: primary),
-                      ),
-                      CustomSlidableAction(
-                        onPressed: (_) => _delete(d),
-                        backgroundColor: danger,
-                        borderRadius: BorderRadius.circular(12),
-                        child: const Icon(
-                          Icons.delete,
-                          size: 28,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ],
-                  ),
-                  child: Card(
-                    child: ListTile(
-                      title: Text(d.descricao),
-                      isThreeLine: true,
-                      subtitle: Text(
-                        'Vence dia ${d.diaVencimento} • ${d.gerarAutomatico ? 'Auto mensal' : 'Manual'}\n'
-                        '${_subtituloSituacaoMes(linha)}',
-                        style: TextStyle(
-                          color: switch (linha.situacao) {
-                            DespesaFixaSituacaoMes.quitado => Colors.green.shade800,
-                            DespesaFixaSituacaoMes.pendente => Colors.orange.shade900,
-                            DespesaFixaSituacaoMes.semLancamento => null,
-                            DespesaFixaSituacaoMes.inativa => Colors.grey.shade700,
-                          },
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      trailing: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Text(
-                            _money.format(linha.valorReferencia),
-                            style: const TextStyle(fontWeight: FontWeight.bold),
-                          ),
-                          Text(
-                            d.ativo ? 'Ativa' : 'Inativa',
-                            style: TextStyle(
-                              color: d.ativo ? Colors.green : Colors.grey,
-                              fontSize: 12,
-                            ),
-                          ),
-                        ],
-                      ),
-                      onTap: () => _openForm(item: d),
-                    ),
-                  ),
-                );
-              },
-            ),
-                ),
-              ],
-            ),
     );
   }
 
+  /// Mesmo desenho do `_totChip` de Contas a pagar — os dois são o par
+  /// "rótulo pequeno + número grande" que aparece em quatro telas, cada uma
+  /// com a sua cópia. Virar um `StatTile` compartilhado é item do Tier 3.
   Widget _totChip(
     BuildContext context,
     String label,
@@ -806,36 +934,34 @@ class _DespesasFixasPageState extends State<DespesasFixasPage> {
     Color color, {
     bool fullWidth = false,
   }) {
+    final cs = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
     return Container(
       width: fullWidth ? double.infinity : null,
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
+        // Fundo único: antes era verde, laranja e teal lado a lado, sem que a
+        // cor dissesse nada além de "este é o primeiro, este é o segundo".
+        color: cs.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withValues(alpha: 0.35)),
+        border: Border.all(color: cs.outlineVariant),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            label,
-            style: TextStyle(
-              fontSize: 11,
-              color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.75),
-            ),
+            label.toUpperCase(),
+            style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant),
           ),
           const SizedBox(height: 4),
           Text(
             value,
-            style: TextStyle(
-              fontWeight: FontWeight.w800,
-              fontSize: 15,
-              color: color,
-            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: tt.titleMedium?.copyWith(color: color),
           ),
         ],
       ),
     );
   }
 }
-

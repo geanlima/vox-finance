@@ -73,6 +73,11 @@ class DespesaFixaRepository {
           {
             'descricao': fixa.descricao,
             'valor': fixa.valor,
+            // Em aberto, o previsto acompanha o cadastro: se o aluguel
+            // reajustou antes de o mes ser pago, o esperado e o novo valor.
+            // Depois de pago nada disso roda (o where exige pago = 0), e a
+            // previsao daquele mes fica congelada como estava.
+            'valor_previsto': fixa.valor,
             'forma_pagamento': fixa.formaPagamento?.index,
           },
           where: 'grupo_parcelas = ? AND pago = 0',
@@ -93,6 +98,7 @@ class DespesaFixaRepository {
       final conta = ContaPagar(
         descricao: fixa.descricao,
         valor: fixa.valor,
+        valorPrevisto: fixa.valor,
         dataVencimento: venc,
         pago: false,
         grupoParcelas: grupo,

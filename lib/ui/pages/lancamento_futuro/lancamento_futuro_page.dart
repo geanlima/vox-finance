@@ -14,9 +14,19 @@ import 'package:vox_finance/ui/pages/lancamento/lancamento_form_result.dart';
 import 'package:vox_finance/ui/pages/lancamento_futuro/lancamento_futuro_form.dart';
 import 'package:vox_finance/ui/pages/lancamento_futuro/widgets/lancamento_futuro_tile.dart';
 import 'package:vox_finance/ui/core/layout/list_scroll_padding.dart';
+import 'package:vox_finance/ui/widgets/vox_empty_state.dart';
+import 'package:vox_finance/ui/core/theme/app_theme.dart';
 
 class LancamentosFuturosPage extends StatefulWidget {
   const LancamentosFuturosPage({super.key});
+
+  /// O nome da rota, declarado aqui e nao escrito a mao em quem navega.
+  ///
+  /// Esta pagina ficou fora do mapa de rotas de `main_v1.dart` enquanto a
+  /// Home a chamava por uma string literal: sem `onUnknownRoute`, o
+  /// `pushNamed` derrubava a rota atual e nao punha nada no lugar -- tela
+  /// preta ate fechar o app.
+  static const routeName = '/lancamentos-futuros';
 
   @override
   State<LancamentosFuturosPage> createState() => _LancamentosFuturosPageState();
@@ -195,7 +205,7 @@ class _LancamentosFuturosPageState extends State<LancamentosFuturosPage> {
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
-                        color: total >= 0 ? Colors.green : Colors.red,
+                        color: total >= 0 ? VoxCores.of(context).receita : Theme.of(context).colorScheme.onSurface,
                       ),
                     ),
                   ],
@@ -223,8 +233,15 @@ class _LancamentosFuturosPageState extends State<LancamentosFuturosPage> {
                 final itens = snapshot.data ?? [];
 
                 if (itens.isEmpty) {
-                  return const Center(
-                    child: Text('Nenhum lançamento futuro até o fim do mês.'),
+                  return Center(
+                    child: VoxEmptyState(
+                      icone: Icons.event_outlined,
+                      titulo: 'Nada previsto até o fim do mês',
+                      descricao: 'Agende um lançamento que você já sabe '
+                          'que vem, e ele aparece aqui antes de acontecer.',
+                      rotuloAcao: 'Agendar lançamento',
+                      onAcao: _novoLancamentoFuturo,
+                    ),
                   );
                 }
 

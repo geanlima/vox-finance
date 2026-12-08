@@ -1,0 +1,70 @@
+# A pilha da API de sincronizacao: Postgres + API.
+#
+#   docker compose up -d --build
+#
+# A API aplica o esquema sozinha no boot, entao nao ha migration a rodar aqui.
+
+# Explicito para nao herdar o nome da pasta (`api`), que viraria prefixo do
+# volume e dos recursos criados.
+name: vox_finance
+
+services:
+  postgres:
+    image: postgres:17.2-alpine
+    container_name: vox_postgres
+    environment:
+      POSTGRES_DB: vox_finance
+      POSTGRES_USER: vox
+      # Senha de desenvolvimento local. Em producao use variavel de ambiente ou
+      # o gerenciador de segredos da hospedagem -- nunca este arquivo.
+      POSTGRES_PASSWORD: vox_dev
+    ports:
+      - "5432:5432"
+    volumes:
+      - vox_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U vox -d vox_finance"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: vox_api
+    environment:
+      # Dentro da rede do compose o host do banco e o nome do servico,
+      # `postgres`, nao localhost.
+      VOX_POSTGRES: "Host=postgres;Database=vox_finance;Username=vox;Password=vox_dev"
+      VOX_FIREBASE_PROJETO: "aplicativo-vox-finance"
+
+      # Origens que a web pode usar para falar com a API.
+      #
+      # So faz falta no desenvolvimento local: aqui a web roda em
+      # `localhost:5000` e a API em `localhost:8080`, e porta diferente ja e
+      # outra origem para o navegador. Servindo os dois sob o mesmo host
+      # (o desenho do servidor, com nginx na frente) esta variavel sai e o
+      # middleware de CORS nem entra no pipeline.
+      #
+      # A porta e fixa de proposito: `flutter run -d chrome` sorteia uma porta
+      # nova a cada execucao, e nenhuma lista de origens acompanharia isso.
+      # Dai o `--web-port=5000` no comando documentado no README.
+      VOX_CORS_ORIGENS: "http://localhost:5000,http://127.0.0.1:5000"
+
+      # Sem isto o ASP.NET engole o motivo de um 401: ele loga a falha de
+      # autenticacao em Information, e o template nasce com
+      # Microsoft.AspNetCore em Warning. Num stack de dev, saber por que o
+      # token foi recusado vale mais que log curto.
+      Logging__LogLevel__Microsoft.AspNetCore: "Information"
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        # `service_started` nao bastaria: a API aplica o esquema no boot e
+        # morreria se o Postgres ainda nao aceitasse conexao.
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  vox_pgdata:

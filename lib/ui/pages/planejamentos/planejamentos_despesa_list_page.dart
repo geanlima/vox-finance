@@ -74,6 +74,7 @@ class _PlanejamentosDespesaListPageState
             : inicio.add(const Duration(days: 1));
 
     final ok = await showModalBottomSheet<bool>(
+      showDragHandle: true,
       context: context,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
@@ -287,7 +288,7 @@ class _PlanejamentosDespesaListPageState
     final cs = theme.colorScheme;
     final primary = cs.primary;
     final secondary = cs.secondary;
-    final danger = Colors.red.shade400;
+    final danger = Theme.of(context).colorScheme.error;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Planejar gastos')),
@@ -406,10 +407,6 @@ class _PlanejamentosDespesaListPageState
                       ),
                       child: Card(
                         margin: EdgeInsets.zero,
-                        elevation: 1.5,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
                         child: InkWell(
                           borderRadius: BorderRadius.circular(12),
                           onTap: id == null ? null : () => _abrirDetalhe(id),

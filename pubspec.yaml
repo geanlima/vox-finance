@@ -13,6 +13,9 @@ dependencies:
     sdk: flutter
 
   google_sign_in: ^6.2.1
+  google_sign_in_web: ^0.12.4+4
+  google_identity_services_web: ^0.3.3+1
+  web: ^1.1.1
   googleapis: ^13.2.0
   googleapis_auth: ^1.6.0
   http: ^1.2.2
@@ -52,6 +55,7 @@ dependencies:
   flutter_slidable: ^3.1.0
   workmanager: ^0.7.0
   timezone: ^0.9.4
+  sqflite_common_ffi_web: ^1.1.1
 
 dev_dependencies:
   flutter_test:
@@ -59,6 +63,7 @@ dev_dependencies:
 
   flutter_lints: ^5.0.0
   flutter_launcher_icons: ^0.13.1
+  sqflite_common_ffi: ^2.4.0+3
 
 flutter:
   uses-material-design: true
@@ -66,6 +71,9 @@ flutter:
   assets:
     - assets/icon/
     - assets/google_signin.png
+    # O "G" recortado de google_signin.png, que e uma folha de referencia
+    # inteira (emblema + botao + moldura) e nao serve para exibir direto.
+    - assets/google_g.png
     - assets/splash_vox.png
 
 flutter_icons:

@@ -45,7 +45,7 @@ class SessionService {
 
   Future<bool> getRememberMePreference() async {
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getBool(_kRememberMePref) ?? false;
+    return prefs.getBool(_kRememberMePref) ?? true;
   }
 
   Future<void> setRememberMePreference(bool value) async {

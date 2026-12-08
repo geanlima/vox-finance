@@ -9,6 +9,7 @@ import 'package:vox_finance/ui/data/modules/monitoramento_precos/monitoramento_p
 import 'package:vox_finance/ui/pages/monitoramento_precos/monitoramento_preco_detalhe_page.dart';
 import 'package:vox_finance/ui/widgets/app_drawer.dart';
 import 'package:vox_finance/ui/core/layout/list_scroll_padding.dart';
+import 'package:vox_finance/ui/core/utils/plural.dart';
 
 class MonitoramentoPrecosPage extends StatefulWidget {
   const MonitoramentoPrecosPage({super.key});
@@ -426,7 +427,7 @@ class _MonitoramentoPrecosPageState extends State<MonitoramentoPrecosPage> {
                           subtitle: Text(
                             [
                               if (ofertasCount > 0)
-                                '$ofertasCount loja(s)',
+                                contar(ofertasCount, 'loja', 'lojas'),
                               if (sub.isNotEmpty) sub,
                             ].join(' • '),
                           ),

@@ -1,0 +1,103 @@
+name: CI
+
+# Sem filtro de branch de proposito: o trabalho acontece em branches `feature/*`
+# e `bugfix/*`, e o erro precisa aparecer antes de chegar a `develop` ou `main`.
+on:
+  push:
+  pull_request:
+
+# O CI so le o codigo; nao publica nem comenta nada.
+permissions:
+  contents: read
+
+# Dois jobs sem `needs` entre eles, de proposito: quando a API quebra, quem
+# mexeu so no Flutter precisa ver de cara que o problema nao e dele (e
+# vice-versa).
+jobs:
+  flutter:
+    name: App Flutter
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          # Versao exata, a mesma da maquina de desenvolvimento e do
+          # `.metadata`. O `pubspec.yaml` so limita o SDK do Dart
+          # (>=3.7.0 <4.0.0), o que deixaria o CI trocar de Flutter sozinho e
+          # quebrar sem ninguem ter mexido no codigo. Ao atualizar o Flutter
+          # local, atualize aqui junto.
+          flutter-version: 3.38.3
+          cache: true
+
+      # O `pubspec.lock` esta no .gitignore, entao o CI resolve as versoes do
+      # zero e pode pegar um pacote mais novo que o da maquina local. Se o CI
+      # quebrar sem mudanca no codigo, comece olhando aqui.
+      - run: flutter pub get
+
+      # `--no-fatal-infos` e escolha, nao descuido: o projeto ja carrega avisos
+      # de nivel `info` (quase todos em `lib/v2`, que esta parqueada, e na pagina
+      # de comparativo de ganhos e gastos). Sem a flag, `flutter analyze` falha
+      # com qualquer um deles e o CI nasceria vermelho -- e CI sempre vermelho
+      # ninguem olha. `warning` e `error` continuam derrubando o job.
+      # So retire a flag depois de zerar os `info`.
+      - run: flutter analyze --no-fatal-infos
+
+      - run: flutter test
+
+  api:
+    name: API .NET
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    # Os testes usam Postgres de verdade, sem mock. Imagem, banco, usuario,
+    # senha e porta sao os mesmos de `api/docker-compose.yml`; mudou la, mude
+    # aqui. A senha e a de desenvolvimento, de um banco que morre com o job.
+    services:
+      postgres:
+        image: postgres:17.2-alpine
+        env:
+          POSTGRES_DB: vox_finance
+          POSTGRES_USER: vox
+          POSTGRES_PASSWORD: vox_dev
+        ports:
+          - 5432:5432
+        # Com health check, o GitHub so inicia os passos depois do servico
+        # ficar `healthy`. O `-h 127.0.0.1` importa: durante a inicializacao a
+        # imagem sobe um servidor temporario que so atende no socket local, e
+        # sem o `-h` o banco pareceria pronto antes de aceitar a conexao TCP
+        # que os testes usam.
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U vox -d vox_finance"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      # E a variavel que o `BancoFixture` le. Ele tem um padrao identico, mas
+      # deixar explicito evita que o job dependa dele.
+      VOX_POSTGRES_TEST: Host=localhost;Port=5432;Database=vox_finance;Username=vox;Password=vox_dev
+      # O projeto de testes referencia a API, entao restaurar, compilar e
+      # testar a partir dele cobre os dois. Precisa ser nomeado: nao ha arquivo
+      # de solucao em `api/`, e `dotnet build` sem alvo falharia.
+      PROJETO_TESTES: VoxFinance.Api.Tests/VoxFinance.Api.Tests.csproj
+
+    defaults:
+      run:
+        working-directory: api
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - run: dotnet restore "$PROJETO_TESTES"
+
+      - run: dotnet build "$PROJETO_TESTES" --no-restore
+
+      - run: dotnet test "$PROJETO_TESTES" --no-build

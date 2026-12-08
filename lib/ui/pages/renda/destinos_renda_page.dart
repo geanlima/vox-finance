@@ -8,6 +8,7 @@ import 'package:vox_finance/ui/data/models/fonte_renda.dart';
 import 'package:vox_finance/ui/data/models/destino_renda.dart';
 import 'package:vox_finance/ui/data/modules/renda/renda_repository.dart';
 import 'package:vox_finance/ui/core/layout/list_scroll_padding.dart';
+import 'package:vox_finance/ui/core/theme/app_theme.dart';
 
 class DestinosRendaPage extends StatefulWidget {
   final FonteRenda fonte;
@@ -52,6 +53,7 @@ class _DestinosRendaPageState extends State<DestinosRendaPage> {
     );
 
     final result = await showModalBottomSheet<bool>(
+      showDragHandle: true,
       context: context,
       isScrollControlled: true,
       builder: (ctx) {
@@ -202,10 +204,6 @@ class _DestinosRendaPageState extends State<DestinosRendaPage> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Card(
-              elevation: 2,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-              ),
               child: Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 16,
@@ -292,7 +290,7 @@ class _DestinosRendaPageState extends State<DestinosRendaPage> {
                                       );
                                     },
                                     icon: Icons.edit,
-                                    backgroundColor: Colors.green.shade600,
+                                    backgroundColor: VoxCores.of(context).receita,
                                     foregroundColor: Colors.white,
                                   ),
                                   SlidableAction(
@@ -306,10 +304,6 @@ class _DestinosRendaPageState extends State<DestinosRendaPage> {
                                 ],
                               ),
                               child: Card(
-                                elevation: 2,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(16),
-                                ),
                                 child: Padding(
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 12,

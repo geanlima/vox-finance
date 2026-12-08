@@ -22,6 +22,7 @@ import 'package:vox_finance/ui/data/service/db_service.dart';
 
 // 👇 service de outras compras parceladas
 import 'package:vox_finance/ui/core/service/regra_outra_compra_parcelada_service.dart';
+import 'package:vox_finance/ui/core/theme/app_theme.dart';
 
 class LancamentoFormBottomSheet extends StatefulWidget {
   final Lancamento? existente;
@@ -353,19 +354,6 @@ class _LancamentoFormBottomSheetState extends State<LancamentoFormBottomSheet> {
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                        // "pegador"
-                        Center(
-                          child: Container(
-                            width: 50,
-                            height: 4,
-                            margin: const EdgeInsets.only(bottom: 12),
-                            decoration: BoxDecoration(
-                              color: Colors.grey.shade400,
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                          ),
-                        ),
-
                         Row(
                           children: [
                             Icon(_existente != null ? Icons.edit : Icons.add),
@@ -632,12 +620,12 @@ class _LancamentoFormBottomSheetState extends State<LancamentoFormBottomSheet> {
                         if (deveMostrarSecaoCartao) ...[
                           const SizedBox(height: 8),
                           if (_cartoes.isEmpty) ...[
-                            const Text(
+                            Text(
                               'Nenhum cartão cadastrado.\n'
                               'Cadastre em: Menu → Cartões.',
                               style: TextStyle(
                                 fontSize: 12,
-                                color: Colors.redAccent,
+                                color: VoxCores.of(context).atencao,
                               ),
                             ),
                           ] else if (_cartoesFiltrados.isEmpty) ...[
@@ -645,9 +633,9 @@ class _LancamentoFormBottomSheetState extends State<LancamentoFormBottomSheet> {
                               _pagamentoFatura
                                   ? 'Nenhum cartão de crédito (ou ambos) cadastrado para vincular a fatura.'
                                   : 'Nenhum cartão compatível com essa forma de pagamento.',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 12,
-                                color: Colors.deepOrange,
+                                color: VoxCores.of(context).atencao,
                               ),
                             ),
                           ] else ...[
@@ -678,12 +666,12 @@ class _LancamentoFormBottomSheetState extends State<LancamentoFormBottomSheet> {
                         if (deveMostrarSecaoConta) ...[
                           const SizedBox(height: 8),
                           if (_contas.isEmpty) ...[
-                            const Text(
+                            Text(
                               'Nenhuma conta bancária ativa.\n'
                               'Cadastre em: Menu → Contas bancárias.',
                               style: TextStyle(
                                 fontSize: 12,
-                                color: Colors.redAccent,
+                                color: VoxCores.of(context).atencao,
                               ),
                             ),
                           ] else ...[
@@ -785,7 +773,10 @@ class _LancamentoFormBottomSheetState extends State<LancamentoFormBottomSheet> {
                             ),
                             decoration: BoxDecoration(
                               borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: Colors.grey.shade400),
+                              border: Border.all(
+                                color:
+                                    Theme.of(context).colorScheme.outlineVariant,
+                              ),
                             ),
                             child: Row(
                               children: [

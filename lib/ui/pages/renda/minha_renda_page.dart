@@ -10,6 +10,8 @@ import 'package:vox_finance/ui/data/models/fonte_renda.dart';
 import 'package:vox_finance/ui/data/modules/renda/renda_repository.dart';
 import 'package:vox_finance/ui/pages/renda/destinos_renda_page.dart';
 import 'package:vox_finance/ui/core/layout/list_scroll_padding.dart';
+import 'package:vox_finance/ui/core/theme/app_theme.dart';
+import 'package:vox_finance/ui/widgets/pegador_folha.dart';
 
 class MinhaRendaPage extends StatefulWidget {
   static const routeName = '/minha-renda';
@@ -92,6 +94,7 @@ class _MinhaRendaPageState extends State<MinhaRendaPage> {
       padding: EdgeInsets.only(bottom: listScrollBottomInset(context)),
                   controller: scrollController,
                   children: [
+                    const PegadorFolha(),
                     Text(
                       existente == null
                           ? 'Nova fonte de renda'
@@ -275,7 +278,7 @@ class _MinhaRendaPageState extends State<MinhaRendaPage> {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final danger = Colors.red.shade400;
+    final danger = Theme.of(context).colorScheme.error;
 
     return Scaffold(
       appBar: AppBar(
@@ -334,7 +337,7 @@ class _MinhaRendaPageState extends State<MinhaRendaPage> {
                                       child: _MiniTile(
                                         label: 'Renda diária (base)',
                                         value: _currency.format(_totalRendaDiaria),
-                                        color: Colors.green.shade700,
+                                        color: VoxCores.of(context).receita,
                                       ),
                                     ),
                                   ],
@@ -390,10 +393,6 @@ class _MinhaRendaPageState extends State<MinhaRendaPage> {
                           ],
                         ),
                         child: Card(
-                          elevation: 2,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16),
-                          ),
                           child: InkWell(
                             borderRadius: BorderRadius.circular(16),
                             onTap: () async {

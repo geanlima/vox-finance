@@ -13,6 +13,8 @@ import 'package:vox_finance/ui/data/modules/lancamentos/lancamento_repository.da
 import 'package:vox_finance/ui/data/service/db_service.dart';
 import 'package:vox_finance/ui/core/service/conta_pagar_pagamento_service.dart';
 import 'package:vox_finance/ui/core/layout/list_scroll_padding.dart';
+import 'package:vox_finance/ui/core/utils/plural.dart';
+import 'package:vox_finance/ui/widgets/vox_empty_state.dart';
 
 class ContaPagarDetalhePage extends StatefulWidget {
   final String grupoParcelas;
@@ -72,7 +74,7 @@ class _ContaPagarDetalhePageState extends State<ContaPagarDetalhePage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Grupo atual: $qtdAtual parcela(s) · Total ${_currency.format(totalAtual)}',
+                'Grupo atual: ${contar(qtdAtual, 'parcela', 'parcelas')} · Total ${_currency.format(totalAtual)}',
                 style: TextStyle(
                   fontSize: 12,
                   color: Theme.of(ctx).colorScheme.onSurfaceVariant,
@@ -206,6 +208,7 @@ class _ContaPagarDetalhePageState extends State<ContaPagarDetalhePage> {
 
     // 5) Achou → exibe o bottom sheet com o lançamento
     await showModalBottomSheet(
+      showDragHandle: true,
       context: context,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
@@ -225,17 +228,6 @@ class _ContaPagarDetalhePageState extends State<ContaPagarDetalhePage> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  margin: const EdgeInsets.only(bottom: 12),
-                  decoration: BoxDecoration(
-                    color: Colors.grey.shade400,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
               const Text(
                 'Lançamento vinculado',
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
@@ -330,7 +322,11 @@ class _ContaPagarDetalhePageState extends State<ContaPagarDetalhePage> {
           _carregando
               ? const Center(child: CircularProgressIndicator())
               : _parcelas.isEmpty
-              ? const Center(child: Text('Nenhuma parcela encontrada.'))
+              ? const VoxEmptyState(
+                  icone: Icons.receipt_long_outlined,
+                  titulo: 'Nenhuma parcela',
+                  descricao: 'Este grupo não tem parcelas registradas.',
+                )
               : ListView.builder(
       padding: EdgeInsets.only(bottom: listScrollBottomInset(context)),
                 itemCount: _parcelas.length,
@@ -353,7 +349,7 @@ class _ContaPagarDetalhePageState extends State<ContaPagarDetalhePage> {
                         p.pago ? Icons.check_circle : Icons.schedule,
                         color:
                             p.pago
-                                ? Colors.green
+                                ? Theme.of(context).colorScheme.primary
                                 : (vencida ? colors.error : colors.primary),
                       ),
                       title: Text(
@@ -422,6 +418,7 @@ class _ContaPagarDetalhePageState extends State<ContaPagarDetalhePage> {
                       // Toque longo → ver lançamento vinculado
                       onLongPress: () async {
                         final opt = await showModalBottomSheet<String>(
+                          showDragHandle: true,
                           context: context,
                           shape: const RoundedRectangleBorder(
                             borderRadius: BorderRadius.vertical(

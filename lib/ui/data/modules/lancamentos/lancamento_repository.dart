@@ -4,6 +4,7 @@ import 'dart:developer' as dev;
 
 import 'package:sqflite/sqflite.dart';
 
+import 'package:vox_finance/sync/sync.dart';
 import 'package:vox_finance/ui/core/enum/forma_pagamento.dart';
 import 'package:vox_finance/ui/data/models/conta_pagar.dart';
 import 'package:vox_finance/ui/data/models/lancamento.dart';
@@ -18,6 +19,11 @@ class TotaisDia {
   TotaisDia({required this.totalDespesas, required this.totalReceitas});
 }
 
+/// As consultas aqui nao sabem que o sync existe -- os gatilhos da v63 cuidam
+/// de marcar o que mudou. O que este repositorio faz a mais e avisar o
+/// [Sync.agendar] depois de gravar: sem isso, uma linha criada aqui so subia
+/// na proxima abertura do app, e o lancamento feito no navegador nao aparecia
+/// no celular. `agendar` e no-op quando nao ha URL de sincronizacao.
 class LancamentoRepository {
   final DbService _dbService = DbService.instance;
   Future<Database> get _db async => _dbService.db;
@@ -87,6 +93,8 @@ class LancamentoRepository {
         dataCompra: l.dataHora,
       );
     }
+
+    Sync.agendar();
   }
 
   Future<Lancamento?> getById(int id) async {
@@ -144,6 +152,7 @@ class LancamentoRepository {
       );
       lanc.id = id;
       await _atualizarFaturaSeNecessario(lanc);
+      Sync.agendar();
       return id;
     } else {
       final antes = await getById(lanc.id!);
@@ -167,6 +176,7 @@ class LancamentoRepository {
         );
       }
       await _atualizarFaturaSeNecessario(lanc);
+      Sync.agendar();
       return rows;
     }
   }
@@ -270,6 +280,7 @@ class LancamentoRepository {
     });
 
     await _atualizarFaturaSeNecessario(lanc);
+    Sync.agendar();
   }
 
   Future<void> deletar(int id) async {
@@ -293,6 +304,8 @@ class LancamentoRepository {
         dataCompra: antes.dataHora,
       );
     }
+
+    Sync.agendar();
   }
 
   // ----------------- Consultas por data -----------------
@@ -452,6 +465,8 @@ class LancamentoRepository {
       where: 'id = ?',
       whereArgs: [id],
     );
+
+    Sync.agendar();
   }
 
   // ----------------- Parcelas -----------------
@@ -573,10 +588,12 @@ class LancamentoRepository {
         base.idCartao != null &&
         grupo.isNotEmpty) {
       unawaited(_regenerarFaturasAposParcelasCredito(grupo));
+      Sync.agendar();
       return;
     }
 
     await _atualizarFaturaSeNecessario(base);
+    Sync.agendar();
   }
 
   Future<void> _regenerarFaturasAposParcelasCredito(String grupo) async {

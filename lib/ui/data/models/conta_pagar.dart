@@ -5,6 +5,15 @@ class ContaPagar {
   int? id;
   String descricao;
   double valor;
+
+  /// Quanto era esperado para este mes, guardado quando a conta nasceu.
+  ///
+  /// Existe separado de [valor] porque [valor] passa a ser o que de fato saiu
+  /// assim que a conta e paga. Sem este campo nao haveria como mostrar depois
+  /// que a conta veio mais cara do que o combinado. Nulo nas contas criadas
+  /// antes da v68 e nas que nunca tiveram previsao.
+  double? valorPrevisto;
+
   DateTime dataVencimento;
   bool pago;
   DateTime? dataPagamento;
@@ -24,6 +33,7 @@ class ContaPagar {
     this.id,
     required this.descricao,
     required this.valor,
+    this.valorPrevisto,
     required this.dataVencimento,
     this.pago = false,
     this.dataPagamento,
@@ -42,6 +52,7 @@ class ContaPagar {
       'id': id,
       'descricao': descricao,
       'valor': valor,
+      'valor_previsto': valorPrevisto,
       'data_vencimento': dataVencimento.millisecondsSinceEpoch,
       'pago': pago ? 1 : 0,
       'data_pagamento': dataPagamento?.millisecondsSinceEpoch,
@@ -62,6 +73,7 @@ class ContaPagar {
       id: map['id'] as int?,
       descricao: map['descricao'] as String,
       valor: (map['valor'] as num).toDouble(),
+      valorPrevisto: (map['valor_previsto'] as num?)?.toDouble(),
       dataVencimento: DateTime.fromMillisecondsSinceEpoch(
         map['data_vencimento'] as int,
       ),
@@ -83,12 +95,9 @@ class ContaPagar {
               : null,
       idCartao: map['id_cartao'] as int?,
       idConta: map['id_conta'] as int?,
-      idLancamento:
-          (map['id_lancamento'] ?? map['id_Lancamento']) as int?,
+      idLancamento: (map['id_lancamento'] ?? map['id_Lancamento']) as int?,
       dataCabecalho:
-          dc == null
-              ? null
-              : DateTime.fromMillisecondsSinceEpoch(dc as int),
+          dc == null ? null : DateTime.fromMillisecondsSinceEpoch(dc as int),
     );
   }
 }

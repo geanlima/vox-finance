@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:vox_finance/ui/core/enum/forma_pagamento.dart';
 import 'package:vox_finance/ui/core/service/regra_cartao_parcelado_service.dart';
 import 'package:vox_finance/ui/core/service/despesas_fixas_service.dart';
+import 'package:vox_finance/ui/core/service/renda_fixa_service.dart';
 import 'package:vox_finance/ui/core/service/regra_outra_compra_parcelada_service.dart';
 
 import 'package:vox_finance/ui/data/models/conta_bancaria.dart';
@@ -25,10 +26,13 @@ import 'package:vox_finance/ui/widgets/lancamento_list.dart';
 import 'package:vox_finance/ui/widgets/app_drawer.dart';
 import 'package:vox_finance/ui/pages/home/models/filtro_detalhe_resumo_home.dart';
 import 'package:vox_finance/ui/pages/home/widgets/resumo_gastos_dia_bottom_sheet.dart';
+import 'package:vox_finance/ui/pages/lancamento_futuro/lancamento_futuro_page.dart';
 
 import 'home_ocr.dart';
 import 'home_voice.dart';
 import 'package:vox_finance/ui/core/layout/list_scroll_padding.dart';
+import 'package:vox_finance/ui/core/layout/rolagem_esconde_fab.dart';
+import 'package:vox_finance/ui/widgets/pegador_folha.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -75,6 +79,7 @@ class _HomePageState extends State<HomePage> {
   final RendaRepository _rendaRepository = RendaRepository();
   double _rendaDiaria = 0.0;
   final DespesasFixasService _despesasFixasService = DespesasFixasService();
+  final RendaFixaService _rendaFixaService = RendaFixaService();
   List<CartaoCredito> _cartoesFechandoSemFatura = const [];
   bool _aplicouDataInicialDaRota = false;
 
@@ -132,6 +137,7 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _bootstrap() async {
     await _despesasFixasService.gerarNoMesAtualSeNecessario();
+    await _rendaFixaService.gerarNoMesAtualSeNecessario();
     await _carregarDoBanco();
   }
 
@@ -263,9 +269,7 @@ class _HomePageState extends State<HomePage> {
   }
 
   static bool _ehDespesaDiaSemFatura(Lancamento l) =>
-      l.pago &&
-      !l.pagamentoFatura &&
-      l.tipoMovimento == TipoMovimento.despesa;
+      l.pago && !l.pagamentoFatura && l.tipoMovimento == TipoMovimento.despesa;
 
   static bool _ehCompraParcelada(Lancamento l) =>
       l.parcelaTotal != null && (l.parcelaTotal ?? 0) > 1;
@@ -350,7 +354,7 @@ class _HomePageState extends State<HomePage> {
     }
 
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Fatura(s) gerada(s) com sucesso.')),
+      const SnackBar(content: Text('Geração de faturas concluída.')),
     );
 
     await _carregarDoBanco();
@@ -407,7 +411,7 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _abrirLancamentosFuturos() async {
-    await Navigator.pushNamed(context, '/lancamentos-futuros');
+    await Navigator.pushNamed(context, LancamentosFuturosPage.routeName);
     await _carregarDoBanco(); // ao voltar, atualiza o dia selecionado
   }
 
@@ -443,25 +447,26 @@ class _HomePageState extends State<HomePage> {
 
     final confirmar = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Lançamento por voz'),
-        content: Text(
-          'Descrição: ${lancInterpretado.descricao}\n'
-          'Valor: ${_currency.format(lancInterpretado.valor)}\n'
-          'Forma: ${lancInterpretado.formaPagamento.label}\n\n'
-          'Deseja lançar agora?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Revisar'),
+      builder:
+          (ctx) => AlertDialog(
+            title: const Text('Lançamento por voz'),
+            content: Text(
+              'Descrição: ${lancInterpretado.descricao}\n'
+              'Valor: ${_currency.format(lancInterpretado.valor)}\n'
+              'Forma: ${lancInterpretado.formaPagamento.label}\n\n'
+              'Deseja lançar agora?',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Revisar'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('Lançar agora'),
+              ),
+            ],
           ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Lançar agora'),
-          ),
-        ],
-      ),
     );
 
     if (confirmar == true) {
@@ -574,6 +579,7 @@ class _HomePageState extends State<HomePage> {
 
     await showModalBottomSheet(
       context: context,
+      showDragHandle: true,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
@@ -696,129 +702,140 @@ class _HomePageState extends State<HomePage> {
             ? _currency.format(_totalPagamentoFaturaDia)
             : '';
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('VoxFinance'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.payments),
-            onPressed: _abrirLancamentosFuturos,
-            tooltip: 'Lançamentos futuros',
-          ),
-          IconButton(
-            icon: const Icon(Icons.mic),
-            onPressed: _onMicPressed,
-            tooltip: 'Lançar por voz',
-          ),
-          IconButton(
-            icon: const Icon(Icons.camera_alt),
-            onPressed: _scannerComprovante,
-            tooltip: 'Lançar via comprovante',
-          ),
-        ],
-      ),
-      drawer: const AppDrawer(currentRoute: '/lancamentos'),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _onAddLancamento,
-        child: const Icon(Icons.add),
-      ),
-      body: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          children: [
-            // Botão "Gerar fatura dos cartões" removido:
-            // o fluxo agora é feito na manutenção de faturas.
-            ResumoDiaCard(
-              ehHoje: ehHoje,
-              dataFormatada: dataFormatada,
-              despesaDoDiaFormatado: _currency.format(_totalGastoDiaDemais),
-              comprasParceladasFormatado:
-                  _currency.format(_totalGastoDiaParcelado),
-              receitaDoDiaFormatado: _currency.format(totalReceitasComRenda),
-              totalDoDiaFormatado: _currency.format(saldoDoDia),
-              saldoDoDiaNaoNegativo: saldoDoDia >= 0,
-              rendaDiariaFormatada: rendaDiariaFormatada,
-              totalPagamentoFaturaFormatado: totalPagamentoFaturaFormatado,
-              onDiaAnterior: _diaAnterior,
-              onProximoDia: _proximoDia,
-              onSelecionarData: _selecionarDataNoCalendario,
-              onTapDespesaDoDia: () =>
-                  _mostrarDetalheResumo(FiltroDetalheResumoHome.despesaAvulsas),
-              onTapComprasParceladas: () => _mostrarDetalheResumo(
-                FiltroDetalheResumoHome.comprasParceladas,
-              ),
-              onTapReceitaNoDia: () =>
-                  _mostrarDetalheResumo(FiltroDetalheResumoHome.receitasLancadas),
-              onTapTotalDoDia: () =>
-                  _mostrarDetalheResumo(FiltroDetalheResumoHome.todosGastos),
+    return RolagemEscondeFab(
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('VoxFinance'),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.payments),
+              onPressed: _abrirLancamentosFuturos,
+              tooltip: 'Lançamentos futuros',
             ),
-            const SizedBox(height: 16),
-            Expanded(
-              child: LancamentoList(
-                lancamentos: lancamentosDia,
-                currency: _currency,
-                dateHoraFormat: _dateHoraFormat,
-                onEditar: (l) => _abrirFormLancamento(existente: l),
-                onExcluir: _excluirLancamento,
-                onPagar: _pagarLancamento,
-                onVerItensFatura: _verItensFatura,
-              ),
+            IconButton(
+              icon: const Icon(Icons.mic),
+              onPressed: _onMicPressed,
+              tooltip: 'Lançar por voz',
             ),
-            if (fechamentoNoDiaSelecionado &&
-                _cartoesFechandoSemFatura.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Material(
-                  color: Theme.of(context)
-                      .colorScheme
-                      .primaryContainer
-                      .withOpacity(0.35),
-                  borderRadius: BorderRadius.circular(10),
-                  child: InkWell(
+            IconButton(
+              icon: const Icon(Icons.camera_alt),
+              onPressed: _scannerComprovante,
+              tooltip: 'Lançar via comprovante',
+            ),
+          ],
+        ),
+        drawer: const AppDrawer(currentRoute: '/lancamentos'),
+        floatingActionButton: FabOcultavel(
+          child: FloatingActionButton(
+            onPressed: _onAddLancamento,
+            child: const Icon(Icons.add),
+          ),
+        ),
+        body: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            children: [
+              // Botão "Gerar fatura dos cartões" removido:
+              // o fluxo agora é feito na manutenção de faturas.
+              ResumoDiaCard(
+                ehHoje: ehHoje,
+                dataFormatada: dataFormatada,
+                despesaDoDiaFormatado: _currency.format(_totalGastoDiaDemais),
+                comprasParceladasFormatado: _currency.format(
+                  _totalGastoDiaParcelado,
+                ),
+                receitaDoDiaFormatado: _currency.format(totalReceitasComRenda),
+                totalDoDiaFormatado: _currency.format(saldoDoDia),
+                saldoDoDiaNaoNegativo: saldoDoDia >= 0,
+                rendaDiariaFormatada: rendaDiariaFormatada,
+                totalPagamentoFaturaFormatado: totalPagamentoFaturaFormatado,
+                onDiaAnterior: _diaAnterior,
+                onProximoDia: _proximoDia,
+                onSelecionarData: _selecionarDataNoCalendario,
+                onTapDespesaDoDia:
+                    () => _mostrarDetalheResumo(
+                      FiltroDetalheResumoHome.despesaAvulsas,
+                    ),
+                onTapComprasParceladas:
+                    () => _mostrarDetalheResumo(
+                      FiltroDetalheResumoHome.comprasParceladas,
+                    ),
+                onTapReceitaNoDia:
+                    () => _mostrarDetalheResumo(
+                      FiltroDetalheResumoHome.receitasLancadas,
+                    ),
+                onTapTotalDoDia:
+                    () => _mostrarDetalheResumo(
+                      FiltroDetalheResumoHome.todosGastos,
+                    ),
+              ),
+              const SizedBox(height: 16),
+              Expanded(
+                child: LancamentoList(
+                  lancamentos: lancamentosDia,
+                  currency: _currency,
+                  dateHoraFormat: _dateHoraFormat,
+                  onEditar: (l) => _abrirFormLancamento(existente: l),
+                  onExcluir: _excluirLancamento,
+                  onPagar: _pagarLancamento,
+                  onVerItensFatura: _verItensFatura,
+                ),
+              ),
+              if (fechamentoNoDiaSelecionado &&
+                  _cartoesFechandoSemFatura.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Material(
+                    color: Theme.of(
+                      context,
+                    ).colorScheme.primaryContainer.withOpacity(0.35),
                     borderRadius: BorderRadius.circular(10),
-                    onTap: () =>
-                        Navigator.pushNamed(context, '/faturas-salvas'),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 8,
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.receipt_long_outlined,
-                            size: 18,
-                            color: Theme.of(context).colorScheme.primary,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              _cartoesFechandoSemFatura.length == 1
-                                  ? 'Fechamento hoje: ${_cartoesFechandoSemFatura.first.descricao}'
-                                  : 'Fechamento hoje: ${_cartoesFechandoSemFatura.map((c) => c.descricao).join(', ')}',
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                          Text(
-                            'Abrir',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(10),
+                      onTap:
+                          () => Navigator.pushNamed(context, '/faturas-salvas'),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 8,
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.receipt_long_outlined,
+                              size: 18,
                               color: Theme.of(context).colorScheme.primary,
                             ),
-                          ),
-                        ],
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                _cartoesFechandoSemFatura.length == 1
+                                    ? 'Fechamento hoje: ${_cartoesFechandoSemFatura.first.descricao}'
+                                    : 'Fechamento hoje: ${_cartoesFechandoSemFatura.map((c) => c.descricao).join(', ')}',
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            Text(
+                              'Abrir',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: Theme.of(context).colorScheme.primary,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -969,8 +986,7 @@ class _HomePageState extends State<HomePage> {
 
     final parceladas = itens.where(_ehCompraParcelada).toList();
     final doMes = itens.where((l) => !_ehCompraParcelada(l)).toList();
-    final totalParceladas =
-        parceladas.fold<double>(0.0, (t, l) => t + l.valor);
+    final totalParceladas = parceladas.fold<double>(0.0, (t, l) => t + l.valor);
     final totalDoMes = doMes.fold<double>(0.0, (t, l) => t + l.valor);
     final totalGeral = totalParceladas + totalDoMes;
 
@@ -990,19 +1006,13 @@ class _HomePageState extends State<HomePage> {
             ),
             elevation: 1.5,
             child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 14,
-                vertical: 10,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   CircleAvatar(
                     radius: 18,
-                    child: Icon(
-                      lanc.formaPagamento.icon,
-                      size: 20,
-                    ),
+                    child: Icon(lanc.formaPagamento.icon, size: 20),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -1019,27 +1029,32 @@ class _HomePageState extends State<HomePage> {
                         const SizedBox(height: 4),
                         Text(
                           _dateHoraFormat.format(lanc.dataHora),
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
-                            color: Colors.black54,
+                            color:
+                                Theme.of(context).colorScheme.onSurfaceVariant,
                           ),
                         ),
                         const SizedBox(height: 4),
                         Text(
                           'Forma de pagamento: '
                           '${lanc.formaPagamento.label.toUpperCase()}',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 11,
-                            color: Colors.grey,
+                            color:
+                                Theme.of(context).colorScheme.onSurfaceVariant,
                           ),
                         ),
                         if (linhaGrupo != null) ...[
                           const SizedBox(height: 2),
                           Text(
                             linhaGrupo,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 11,
-                              color: Colors.grey,
+                              color:
+                                  Theme.of(
+                                    context,
+                                  ).colorScheme.onSurfaceVariant,
                             ),
                           ),
                         ],
@@ -1050,10 +1065,10 @@ class _HomePageState extends State<HomePage> {
                   Text(
                     _currency.format(lanc.valor),
                     textAlign: TextAlign.right,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
-                      color: Colors.black87,
+                      color: Theme.of(context).colorScheme.onSurface,
                     ),
                   ),
                 ],
@@ -1077,161 +1092,154 @@ class _HomePageState extends State<HomePage> {
                 ),
                 child: Column(
                   children: [
-                  const SizedBox(height: 8),
-                  // “pegador” em cima
-                  Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: Colors.grey.shade400,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    itens.length == 1
-                        ? 'Lançamento vinculado'
-                        : 'Lançamentos da fatura',
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  const Divider(height: 1),
-                  const SizedBox(height: 8),
-
-                  Expanded(
-                    child: ListView(
-                      controller: scrollController,
-                      padding: EdgeInsets.fromLTRB(
-                        0,
-                        0,
-                        0,
-                        safeBottom + listExtraScrollEndPadding(),
+                    const PegadorFolha(),
+                    Text(
+                      itens.length == 1
+                          ? 'Lançamento vinculado'
+                          : 'Lançamentos da fatura',
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
                       ),
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                          child: Card(
-                            elevation: 0,
-                            color: cs.surfaceContainerHighest.withOpacity(0.5),
-                            child: Padding(
-                              padding: const EdgeInsets.all(14),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  Row(
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      const Text(
-                                        'Total da fatura',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.w800,
-                                        ),
-                                      ),
-                                      Text(
-                                        _currency.format(totalGeral),
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.w900,
-                                          color: cs.primary,
-                                          fontSize: 16,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 8),
-                                  Row(
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Text(
-                                        'Parceladas (${parceladas.length})',
-                                        style: TextStyle(
-                                          color: cs.onSurfaceVariant,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-                                      Text(
-                                        _currency.format(totalParceladas),
-                                        style: TextStyle(
-                                          color: cs.onSurfaceVariant,
-                                          fontWeight: FontWeight.w800,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Row(
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Text(
-                                        'Do mês / à vista (${doMes.length})',
-                                        style: TextStyle(
-                                          color: cs.onSurfaceVariant,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-                                      Text(
-                                        _currency.format(totalDoMes),
-                                        style: TextStyle(
-                                          color: cs.onSurfaceVariant,
-                                          fontWeight: FontWeight.w800,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                        if (parceladas.isNotEmpty) ...[
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
-                            child: Text(
-                              'Parceladas',
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                          ),
-                          ...parceladas.expand((l) sync* {
-                            yield Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 4,
-                              ),
-                              child: cardLancamento(l),
-                            );
-                          }),
-                        ],
-                        if (doMes.isNotEmpty) ...[
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
-                            child: Text(
-                              'Do mês / à vista',
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                          ),
-                          ...doMes.expand((l) sync* {
-                            yield Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 4,
-                              ),
-                              child: cardLancamento(l),
-                            );
-                          }),
-                        ],
-                        const SizedBox(height: 12),
-                      ],
                     ),
-                  ),
+                    const SizedBox(height: 8),
+                    const Divider(height: 1),
+                    const SizedBox(height: 8),
+
+                    Expanded(
+                      child: ListView(
+                        controller: scrollController,
+                        padding: EdgeInsets.fromLTRB(
+                          0,
+                          0,
+                          0,
+                          safeBottom + listExtraScrollEndPadding(),
+                        ),
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                            child: Card(
+                              elevation: 0,
+                              color: cs.surfaceContainerHighest.withOpacity(
+                                0.5,
+                              ),
+                              child: Padding(
+                                padding: const EdgeInsets.all(14),
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        const Text(
+                                          'Total da fatura',
+                                          style: TextStyle(
+                                            fontWeight: FontWeight.w800,
+                                          ),
+                                        ),
+                                        Text(
+                                          _currency.format(totalGeral),
+                                          style: TextStyle(
+                                            fontWeight: FontWeight.w900,
+                                            color: cs.primary,
+                                            fontSize: 16,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Text(
+                                          'Parceladas (${parceladas.length})',
+                                          style: TextStyle(
+                                            color: cs.onSurfaceVariant,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                        Text(
+                                          _currency.format(totalParceladas),
+                                          style: TextStyle(
+                                            color: cs.onSurfaceVariant,
+                                            fontWeight: FontWeight.w800,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Text(
+                                          'Do mês / à vista (${doMes.length})',
+                                          style: TextStyle(
+                                            color: cs.onSurfaceVariant,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                        Text(
+                                          _currency.format(totalDoMes),
+                                          style: TextStyle(
+                                            color: cs.onSurfaceVariant,
+                                            fontWeight: FontWeight.w800,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                          if (parceladas.isNotEmpty) ...[
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+                              child: Text(
+                                'Parceladas',
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                            ...parceladas.expand((l) sync* {
+                              yield Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 4,
+                                ),
+                                child: cardLancamento(l),
+                              );
+                            }),
+                          ],
+                          if (doMes.isNotEmpty) ...[
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+                              child: Text(
+                                'Do mês / à vista',
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                            ...doMes.expand((l) sync* {
+                              yield Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 4,
+                                ),
+                                child: cardLancamento(l),
+                              );
+                            }),
+                          ],
+                          const SizedBox(height: 12),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
               ),

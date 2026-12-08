@@ -87,7 +87,7 @@ class LancamentoListTile extends StatelessWidget {
       decoration: BoxDecoration(
         color: Theme.of(context).cardColor.withOpacity(0.9),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.grey.shade300),
+        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -124,7 +124,10 @@ class LancamentoListTile extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     detalhes.join(' • '),
-                    style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
                   ),
                 ],
               ],
@@ -141,10 +144,11 @@ class LancamentoListTile extends StatelessWidget {
                 valorFmt,
                 style: TextStyle(
                   fontWeight: FontWeight.bold,
-                  color:
-                      lancamento.pagamentoFatura
-                          ? Colors.deepPurple
-                          : Colors.black,
+                  // Neutro mesmo sendo pagamento de fatura. Cor num valor diz
+                  // gravidade -- receita, atrasado, atencao --, e "e fatura" e
+                  // tipo, nao gravidade. A regra esta no enum `SentidoValor`,
+                  // em lib/ui/widgets/money_text.dart.
+                  color: Theme.of(context).colorScheme.onSurface,
                 ),
               ),
 
@@ -157,13 +161,13 @@ class LancamentoListTile extends StatelessWidget {
                     lancamento.pago ? 'Pago' : 'Pendente',
                     style: TextStyle(
                       fontSize: 11,
-                      color: lancamento.pago ? Colors.green : Colors.deepOrange,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                   ),
                   Switch(
                     value: lancamento.pago,
                     onChanged: onTogglePago,
-                    activeColor: Colors.green,
+                    activeColor: Theme.of(context).colorScheme.primary,
                   ),
                 ],
               ),

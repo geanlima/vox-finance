@@ -17,6 +17,8 @@ import 'package:vox_finance/ui/data/service/db_service.dart';
 import 'package:vox_finance/ui/pages/home/widgets/lancamento_form_bottom_sheet.dart';
 import 'package:vox_finance/ui/widgets/app_drawer.dart';
 import 'package:vox_finance/ui/core/layout/list_scroll_padding.dart';
+import 'package:vox_finance/ui/widgets/vox_empty_state.dart';
+import 'package:vox_finance/ui/core/theme/app_theme.dart';
 
 class PessoasMeDevemPage extends StatefulWidget {
   const PessoasMeDevemPage({super.key});
@@ -184,7 +186,6 @@ class _PessoasMeDevemPageState extends State<PessoasMeDevemPage> {
                             shrinkWrap: true,
                             children: [
                               Card(
-                                elevation: 0,
                                 color: cs.surfaceContainerHighest.withOpacity(0.55),
                                 child: Padding(
                                   padding: const EdgeInsets.all(14),
@@ -222,7 +223,7 @@ class _PessoasMeDevemPageState extends State<PessoasMeDevemPage> {
                                             _fmtMoney.format(recebido),
                                             style: TextStyle(
                                               fontWeight: FontWeight.w900,
-                                              color: Colors.green.shade700,
+                                              color: VoxCores.of(context).receita,
                                             ),
                                           ),
                                         ],
@@ -565,9 +566,17 @@ class _PessoasMeDevemPageState extends State<PessoasMeDevemPage> {
                       ),
                       const SizedBox(height: 8),
                       if (_itens.isEmpty)
-                        const Padding(
-                          padding: EdgeInsets.only(top: 48),
-                          child: Center(child: Text('Nenhum cadastro ainda.')),
+                        Padding(
+                          padding: const EdgeInsets.only(top: 48),
+                          child: VoxEmptyState(
+                            icone: Icons.handshake_outlined,
+                            titulo: 'Ninguém te devendo',
+                            descricao: 'Anote aqui o dinheiro que você '
+                                'emprestou ou adiantou, e acompanhe o que '
+                                'já voltou.',
+                            rotuloAcao: 'Registrar um empréstimo',
+                            onAcao: _novo,
+                          ),
                         )
                       else
                         ..._itens.map(_tile),
@@ -628,8 +637,8 @@ class _PessoasMeDevemPageState extends State<PessoasMeDevemPage> {
               decoration: BoxDecoration(
                 color:
                     p.quitado
-                        ? Colors.green.withValues(alpha: 0.15)
-                        : cs.errorContainer.withValues(alpha: 0.5),
+                        ? VoxCores.of(context).receitaContainer
+                        : cs.surfaceContainerHighest,
                 borderRadius: BorderRadius.circular(999),
               ),
               child: Text(
@@ -639,8 +648,8 @@ class _PessoasMeDevemPageState extends State<PessoasMeDevemPage> {
                   fontWeight: FontWeight.w700,
                   color:
                       p.quitado
-                          ? Colors.green.shade800
-                          : cs.onErrorContainer,
+                          ? VoxCores.of(context).onReceitaContainer
+                          : cs.onSurfaceVariant,
                 ),
               ),
             ),
@@ -652,8 +661,8 @@ class _PessoasMeDevemPageState extends State<PessoasMeDevemPage> {
 
     final theme = Theme.of(context);
     final primary = theme.colorScheme.primary;
-    final success = Colors.green.shade600;
-    final danger = Colors.red.shade400;
+    final success = VoxCores.of(context).receita;
+    final danger = Theme.of(context).colorScheme.error;
 
     return Slidable(
       key: ValueKey('pessoa-me-deve-${p.id}'),

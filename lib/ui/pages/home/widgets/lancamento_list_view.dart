@@ -32,10 +32,12 @@ class LancamentoListView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (lancamentos.isEmpty) {
-      return const Center(
+      return Center(
         child: Text(
           'Nenhum lançamento nesse dia.',
-          style: TextStyle(color: Colors.grey),
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
         ),
       );
     }

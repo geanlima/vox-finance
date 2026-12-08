@@ -21,6 +21,7 @@ import 'package:vox_finance/ui/pages/home/widgets/lancamento_form_bottom_sheet.d
 import 'package:vox_finance/ui/core/service/integracao_cartoes_api_service.dart';
 import 'package:vox_finance/ui/pages/faturas_salvas/selecionar_lancamento_associacao_page.dart';
 import 'package:vox_finance/ui/core/layout/list_scroll_padding.dart';
+import 'package:vox_finance/ui/core/utils/plural.dart';
 
 enum _ModoAssociarFaturaItem { lancamento, contaPagar }
 
@@ -251,7 +252,7 @@ class _FaturaSalvaDetalhePageState extends State<FaturaSalvaDetalhePage> {
             builder: (ctx) => AlertDialog(
               title: const Text('Pendência de associação'),
               content: Text(
-                'Ainda existem $qtdPendentes item(ns) não associado(s).\n\n'
+                'Ainda ${plural(qtdPendentes, 'existe', 'existem')} ${contar(qtdPendentes, 'item', 'itens')} ${plural(qtdPendentes, 'não associado', 'não associados')}.\n\n'
                 'Se você continuar, vou fechar a fatura apenas com os lançamentos já associados '
                 'no valor de ${_money.format(valorFechamento)}.\n\n'
                 'Deseja fechar mesmo assim?',
@@ -1028,6 +1029,7 @@ class _FaturaSalvaDetalhePageState extends State<FaturaSalvaDetalhePage> {
     final idAtual = item.idLancamentoLocal;
 
     final idEscolhido = await showModalBottomSheet<int?>(
+      showDragHandle: true,
       context: context,
       isScrollControlled: true,
       builder: (sheetCtx) {
@@ -1239,7 +1241,6 @@ class _FaturaSalvaDetalhePageState extends State<FaturaSalvaDetalhePage> {
                 ),
                 const SizedBox(height: 10),
                 Card(
-                  elevation: 0,
                   color: cs.surfaceContainerHighest.withOpacity(0.6),
                   child: Padding(
                     padding: const EdgeInsets.all(14),
@@ -1355,6 +1356,7 @@ class _FaturaSalvaDetalhePageState extends State<FaturaSalvaDetalhePage> {
 
     if (!mounted) return;
     await showModalBottomSheet<void>(
+      showDragHandle: true,
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
@@ -1445,7 +1447,7 @@ class _FaturaSalvaDetalhePageState extends State<FaturaSalvaDetalhePage> {
                   '$qtd item(ns) • ${_money.format(valor)}',
                   style: TextStyle(
                     fontSize: 12,
-                    color: Colors.grey[800],
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                 ),
               ],

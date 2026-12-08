@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:vox_finance/sync/sync.dart';
 import 'package:vox_finance/ui/core/service/api_access_test_service.dart';
 import 'package:vox_finance/ui/core/service/app_parametros_service.dart';
 import 'package:vox_finance/ui/core/service/backup_auto_cloud_service.dart';
@@ -25,9 +26,13 @@ class _ParametrosPageState extends State<ParametrosPage> {
   bool _loading = true;
   DateTime? _dataInicio;
   String? _apiBaseUrl;
+  String _syncUrlEmUso = '';
   final _apiCtrl = TextEditingController();
+  final _syncCtrl = TextEditingController();
   final _iaChatCtrl = TextEditingController();
   bool _testandoApi = false;
+  bool _testandoSync = false;
+  bool _sincronizando = false;
 
   bool _backupAutoEnabled = false;
   TimeOfDay _backupAutoTime = const TimeOfDay(hour: 2, minute: 0);
@@ -46,7 +51,13 @@ class _ParametrosPageState extends State<ParametrosPage> {
   Future<void> _load() async {
     final d = await AppParametrosService.instance.getDataInicioUso();
     final api = await AppParametrosService.instance.getApiBaseUrl();
-    final iaChatUrl = await AppParametrosService.instance.getIaChatApiBaseUrl();
+    final syncSalva =
+        await AppParametrosService.instance.getSyncApiBaseUrl();
+    final syncEfetiva = (syncSalva != null && syncSalva.isNotEmpty)
+        ? syncSalva
+        : Sync.urlCompilada;
+    final iaChatUrl =
+        await AppParametrosService.instance.getIaChatApiBaseUrl() ?? '';
     final enabled = await BackupAutoCloudService.instance.isEnabled();
     final mins = await BackupAutoCloudService.instance.timeMinutes();
     final (lastRun, lastOk, lastErr) =
@@ -56,6 +67,8 @@ class _ParametrosPageState extends State<ParametrosPage> {
       _dataInicio = d;
       _apiBaseUrl = api;
       _apiCtrl.text = api ?? '';
+      _syncUrlEmUso = syncEfetiva;
+      _syncCtrl.text = syncEfetiva;
       _iaChatCtrl.text = iaChatUrl;
       _backupAutoEnabled = enabled;
       if (mins != null) {
@@ -71,6 +84,7 @@ class _ParametrosPageState extends State<ParametrosPage> {
   @override
   void dispose() {
     _apiCtrl.dispose();
+    _syncCtrl.dispose();
     _iaChatCtrl.dispose();
     super.dispose();
   }
@@ -86,13 +100,10 @@ class _ParametrosPageState extends State<ParametrosPage> {
       return;
     }
     final v = raw.trim().replaceAll(RegExp(r'/+$'), '');
-    if (v == AppParametrosService.defaultIaChatApiBaseUrl) {
-      await AppParametrosService.instance.limparIaChatApiBaseUrl();
-    } else {
-      await AppParametrosService.instance.setIaChatApiBaseUrl(v);
-    }
+    await AppParametrosService.instance.setIaChatApiBaseUrl(v);
     if (!mounted) return;
-    final resolved = await AppParametrosService.instance.getIaChatApiBaseUrl();
+    final resolved =
+        await AppParametrosService.instance.getIaChatApiBaseUrl() ?? '';
     if (!mounted) return;
     setState(() => _iaChatCtrl.text = resolved);
     ScaffoldMessenger.of(context).showSnackBar(
@@ -100,15 +111,13 @@ class _ParametrosPageState extends State<ParametrosPage> {
     );
   }
 
-  Future<void> _restaurarPadraoIaChat() async {
+  Future<void> _limparUrlIaChat() async {
     await AppParametrosService.instance.limparIaChatApiBaseUrl();
     if (!mounted) return;
-    setState(() {
-      _iaChatCtrl.text = AppParametrosService.defaultIaChatApiBaseUrl;
-    });
+    setState(() => _iaChatCtrl.clear());
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
-        content: Text('Endereço padrão (Azure) restaurado.'),
+        content: Text('URL do FinTrack IA removida.'),
       ),
     );
   }
@@ -172,6 +181,106 @@ class _ParametrosPageState extends State<ParametrosPage> {
     return uri.hasScheme && (uri.scheme == 'http' || uri.scheme == 'https');
   }
 
+  Future<void> _salvarSyncUrl() async {
+    final raw = _syncCtrl.text;
+    if (!_apiUrlValida(raw)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Informe uma URL válida (http ou https), sem barra no final.'),
+        ),
+      );
+      return;
+    }
+
+    final v = raw.trim().replaceAll(RegExp(r'/+$'), '');
+    if (v.isEmpty) {
+      await _limparSyncUrl();
+      return;
+    }
+
+    await AppParametrosService.instance.setSyncApiBaseUrl(v);
+    Sync.usarUrl(v);
+    if (!mounted) return;
+    setState(() {
+      _syncUrlEmUso = v;
+      _syncCtrl.text = v;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('URL de sincronização salva.')),
+    );
+  }
+
+  Future<void> _limparSyncUrl() async {
+    await AppParametrosService.instance.limparSyncApiBaseUrl();
+    Sync.usarUrl(Sync.urlCompilada);
+    if (!mounted) return;
+    setState(() {
+      _syncUrlEmUso = Sync.urlApi;
+      _syncCtrl.text = Sync.urlApi;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          Sync.urlApi.isEmpty
+              ? 'URL removida. A sincronização ficou desligada.'
+              : 'Voltou para o endereço que veio no aplicativo.',
+        ),
+      ),
+    );
+  }
+
+  Future<void> _testarSync() async {
+    final raw = _syncCtrl.text;
+    if (!_apiUrlValida(raw) || raw.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Informe a URL da sincronização antes de testar.'),
+        ),
+      );
+      return;
+    }
+
+    setState(() => _testandoSync = true);
+    final res = await ApiAccessTestService.instance.testarSaude(raw);
+    if (!mounted) return;
+    setState(() => _testandoSync = false);
+    await _mostrarResultadoTeste(res);
+  }
+
+  Future<void> _sincronizarAgora() async {
+    final digitada = _syncCtrl.text.trim().replaceAll(RegExp(r'/+$'), '');
+    if (digitada != _syncUrlEmUso) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Salve a URL antes de sincronizar.')),
+      );
+      return;
+    }
+    if (!Sync.configurado) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Informe e salve a URL de sincronização.'),
+        ),
+      );
+      return;
+    }
+
+    setState(() => _sincronizando = true);
+    final r = await Sync.agora();
+    if (!mounted) return;
+    setState(() => _sincronizando = false);
+    if (!r.ok) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Sync falhou: ${r.erro!.mensagem}')),
+      );
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Sync ok — subiu ${r.subiu}, baixou ${r.baixou}'),
+      ),
+    );
+  }
+
   Future<void> _salvarApiUrl() async {
     final raw = _apiCtrl.text;
     if (!_apiUrlValida(raw)) {
@@ -218,6 +327,10 @@ class _ParametrosPageState extends State<ParametrosPage> {
     if (!mounted) return;
     setState(() => _testandoApi = false);
 
+    await _mostrarResultadoTeste(res);
+  }
+
+  Future<void> _mostrarResultadoTeste(ApiAccessTestResult res) async {
     await showDialog<void>(
       context: context,
       builder: (ctx) {
@@ -514,6 +627,113 @@ class _ParametrosPageState extends State<ParametrosPage> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
+                            'Sincronização',
+                            style: Theme.of(context).textTheme.titleMedium
+                                ?.copyWith(fontWeight: FontWeight.w700),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            'Endereço da API que o celular e o site usam para '
+                            'compartilhar os lançamentos. Sem barra no final. '
+                            'No servidor publicado, use https.',
+                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurfaceVariant,
+                                ),
+                          ),
+                          const SizedBox(height: 12),
+                          TextField(
+                            controller: _syncCtrl,
+                            keyboardType: TextInputType.url,
+                            textInputAction: TextInputAction.done,
+                            decoration: const InputDecoration(
+                              labelText: 'URL da API de sincronização',
+                              hintText:
+                                  'https://www.gldevelop.com.br/voxfinance-api',
+                              border: OutlineInputBorder(),
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          Text(
+                            _syncUrlEmUso.isEmpty
+                                ? 'Nenhuma URL em uso. A sincronização está desligada.'
+                                : 'Em uso: $_syncUrlEmUso',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                          const SizedBox(height: 12),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: OutlinedButton.icon(
+                                  onPressed: _testandoSync ? null : _testarSync,
+                                  icon: _testandoSync
+                                      ? const SizedBox(
+                                          width: 18,
+                                          height: 18,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                          ),
+                                        )
+                                      : const Icon(Icons.wifi_tethering, size: 20),
+                                  label: Text(
+                                    _testandoSync ? 'Testando...' : 'Testar',
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: OutlinedButton(
+                                  onPressed: _limparSyncUrl,
+                                  child: const Text('Restaurar'),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                          SizedBox(
+                            width: double.infinity,
+                            child: FilledButton.icon(
+                              onPressed: _salvarSyncUrl,
+                              icon: const Icon(Icons.save, size: 20),
+                              label: const Text('Salvar URL'),
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          SizedBox(
+                            width: double.infinity,
+                            child: FilledButton.tonalIcon(
+                              onPressed: _sincronizando ? null : _sincronizarAgora,
+                              icon: _sincronizando
+                                  ? const SizedBox(
+                                      width: 18,
+                                      height: 18,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    )
+                                  : const Icon(Icons.sync, size: 20),
+                              label: Text(
+                                _sincronizando
+                                    ? 'Sincronizando...'
+                                    : 'Sincronizar agora',
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
                             'FinTrack IA — chat',
                             style: Theme.of(context).textTheme.titleMedium
                                 ?.copyWith(fontWeight: FontWeight.w700),
@@ -521,7 +741,7 @@ class _ParametrosPageState extends State<ParametrosPage> {
                           const SizedBox(height: 8),
                           Text(
                             'URL base da API usada pelo chat (rota POST /api/Chat). '
-                            'O padrão é o backend no Azure; altere só se usar outro ambiente.',
+                            'Obrigatório para usar o FinTrack IA.',
                             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                                   color: Theme.of(context)
                                       .colorScheme
@@ -533,10 +753,10 @@ class _ParametrosPageState extends State<ParametrosPage> {
                             controller: _iaChatCtrl,
                             keyboardType: TextInputType.url,
                             textInputAction: TextInputAction.done,
-                            decoration: InputDecoration(
+                            decoration: const InputDecoration(
                               labelText: 'URL base do FinTrack IA',
-                              hintText: AppParametrosService.defaultIaChatApiBaseUrl,
-                              border: const OutlineInputBorder(),
+                              hintText: 'https://...',
+                              border: OutlineInputBorder(),
                             ),
                           ),
                           const SizedBox(height: 12),
@@ -544,8 +764,8 @@ class _ParametrosPageState extends State<ParametrosPage> {
                             children: [
                               Expanded(
                                 child: OutlinedButton(
-                                  onPressed: _restaurarPadraoIaChat,
-                                  child: const Text('Usar padrão Azure'),
+                                  onPressed: _limparUrlIaChat,
+                                  child: const Text('Limpar URL'),
                                 ),
                               ),
                               const SizedBox(width: 8),

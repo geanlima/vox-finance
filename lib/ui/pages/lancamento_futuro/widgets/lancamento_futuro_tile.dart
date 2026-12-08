@@ -25,7 +25,7 @@ class LancamentoFuturoTile extends StatelessWidget {
     final descricao = lancamento.descricao;
 
     // por enquanto: tudo que é futuro é saída -> vermelho
-    final corValor = Colors.red;
+    final corValor = Theme.of(context).colorScheme.onSurface;
 
     return ListTile(
       leading: Checkbox(

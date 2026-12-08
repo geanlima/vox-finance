@@ -1,17 +1,19 @@
 // ignore_for_file: use_build_context_synchronously, deprecated_member_use, curly_braces_in_flow_control_structures
 
-import 'dart:io' show Platform;
+import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart'
+    show defaultTargetPlatform, kIsWeb, TargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-
 import 'package:vox_finance/ui/core/service/local_auth_service.dart';
 import 'package:vox_finance/ui/core/service/firebase_auth_service.dart';
 import 'package:vox_finance/ui/core/service/backup_service.dart';
 import 'package:vox_finance/ui/core/service/session_service.dart';
 
 import 'package:vox_finance/ui/pages/auth/register_page.dart';
+import 'package:vox_finance/ui/widgets/google_auth_button.dart';
 import 'package:vox_finance/ui/widgets/google_signin_button.dart';
 
 class LoginUnificadoPage extends StatefulWidget {
@@ -32,6 +34,9 @@ class _LoginUnificadoPageState extends State<LoginUnificadoPage> {
   bool _isLoading = false;
   bool _obscurePassword = true;
   bool _rememberMe = false;
+  StreamSubscription<String>? _webTokenSub;
+  StreamSubscription<String>? _webMessageSub;
+  String? _googleStatus;
 
   void _show(String msg) {
     if (!mounted) return;
@@ -92,11 +97,8 @@ class _LoginUnificadoPageState extends State<LoginUnificadoPage> {
         return;
       }
 
-      if (_rememberMe) {
-        await SessionService.instance.saveLogin(loginType: 'local');
-      } else {
-        await SessionService.instance.clearLogin();
-      }
+      await SessionService.instance.saveLogin(loginType: 'local');
+      await SessionService.instance.setRememberMePreference(true);
 
       _show("Login efetuado com sucesso.");
       await _goNextAfterLogin();
@@ -121,6 +123,19 @@ class _LoginUnificadoPageState extends State<LoginUnificadoPage> {
         return 'Este e-mail já existe com outro método de login.';
       case 'popup-closed-by-user':
         return 'Login cancelado.';
+      case 'popup-blocked':
+        return 'O navegador bloqueou a janela do Google. '
+            'Libere pop-ups para este site e tente de novo.';
+      case 'unauthorized-domain':
+        return 'Este endereço não está autorizado no Firebase. '
+            'Inclua localhost em Authentication → Settings → Authorized domains.';
+      case 'operation-not-allowed':
+        return 'O login com Google ainda não está ligado no Firebase '
+            '(Authentication → Sign-in method).';
+      case 'redirect-cancelled-by-user':
+        return 'Login cancelado.';
+      case 'missing-id-token':
+        return 'O Google não devolveu a identidade da conta.';
       default:
         return '${e.code} - ${e.message ?? "Erro de autenticação"}';
     }
@@ -129,9 +144,18 @@ class _LoginUnificadoPageState extends State<LoginUnificadoPage> {
   Future<void> _loginGoogle() async {
     if (_isLoading) return;
 
-    // ✅ Feedback claro no Desktop (normal dar problema)
-    // Se você quiser permitir no Windows depois, me diga e eu te passo o fluxo certo.
-    if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
+    // Feedback claro no Desktop nativo (normal dar problema).
+    //
+    // Antes isso usava `Platform.isWindows`, de `dart:io`, que na web
+    // estoura `Unsupported operation` no primeiro clique e trava o login.
+    // `defaultTargetPlatform` vem de `foundation` e funciona em qualquer
+    // plataforma; o `!kIsWeb` na frente e obrigatorio porque na web ele
+    // devolve a plataforma do *navegador* (windows, no Chrome do Windows)
+    // e o fluxo web do Firebase funciona normalmente, via popup.
+    if (!kIsWeb &&
+        (defaultTargetPlatform == TargetPlatform.windows ||
+            defaultTargetPlatform == TargetPlatform.linux ||
+            defaultTargetPlatform == TargetPlatform.macOS)) {
       _show(
         "Login com Google no desktop pode não funcionar nesse modelo.\n"
         "Teste no Android (emulador/celular) ou use login local.",
@@ -158,7 +182,13 @@ class _LoginUnificadoPageState extends State<LoginUnificadoPage> {
         uid: user.uid,
       );
 
-      await BackupService.instance.restaurarTudo(user.uid);
+      // `restaurarTudo` baixa o .db para um `File` de `dart:io` e reabre o
+      // SQLite local: nada disso existe na web, e a excecao cairia no
+      // `catch` generico abaixo *depois* de o login ja ter dado certo,
+      // fazendo parecer que o Google falhou. Na web o banco vem pelo sync.
+      if (!kIsWeb) {
+        await BackupService.instance.restaurarTudo(user.uid);
+      }
 
       _show("Login com Google realizado.");
       await _goNextAfterLogin();
@@ -188,14 +218,65 @@ class _LoginUnificadoPageState extends State<LoginUnificadoPage> {
     await _checkAlreadyLogged();
   }
 
+  Future<void> _onWebGoogleIdToken(String idToken) async {
+    if (_isLoading || idToken.isEmpty) return;
+    setState(() {
+      _isLoading = true;
+      _googleStatus = 'Conectando sua conta Google...';
+    });
+    try {
+      final user =
+          await FirebaseAuthService.instance.signInWithGoogleIdToken(idToken);
+      if (user == null) {
+        _show('Login com Google cancelado.');
+        setState(() => _googleStatus = 'Login com Google cancelado.');
+        return;
+      }
+      await SessionService.instance.saveLogin(
+        loginType: 'firebase',
+        uid: user.uid,
+      );
+      _show('Login com Google realizado.');
+      await _goNextAfterLogin();
+    } on FirebaseAuthException catch (e) {
+      debugPrint('loginGoogle web FirebaseAuthException: ${e.code} ${e.message}');
+      final msg = 'Erro Google/Firebase: ${_humanFirebaseAuthError(e)}';
+      _show(msg);
+      if (mounted) setState(() => _googleStatus = msg);
+    } catch (e) {
+      debugPrint('loginGoogle web error: $e');
+      final msg = 'Erro ao entrar com Google: $e';
+      _show(msg);
+      if (mounted) setState(() => _googleStatus = msg);
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
   @override
   void initState() {
     super.initState();
+    if (kIsWeb) {
+      _webTokenSub = GoogleWebAuth.idTokens.listen(
+        _onWebGoogleIdToken,
+        onError: (Object error) {
+          final msg = 'Erro ao entrar com Google: $error';
+          _show(msg);
+          if (mounted) setState(() => _googleStatus = msg);
+        },
+      );
+      _webMessageSub = GoogleWebAuth.messages.listen((message) {
+        _show(message);
+        if (mounted) setState(() => _googleStatus = message);
+      });
+    }
     _bootstrapLoginScreen();
   }
 
   @override
   void dispose() {
+    _webTokenSub?.cancel();
+    _webMessageSub?.cancel();
     _emailController.dispose();
     _senhaController.dispose();
     super.dispose();
@@ -248,6 +329,7 @@ class _LoginUnificadoPageState extends State<LoginUnificadoPage> {
                     ),
                     const SizedBox(height: 40),
                     Card(
+                      clipBehavior: Clip.none,
                       elevation: 10,
                       shadowColor: Colors.black.withOpacity(0.15),
                       shape: RoundedRectangleBorder(
@@ -426,7 +508,7 @@ class _LoginUnificadoPageState extends State<LoginUnificadoPage> {
                               Row(
                                 children: [
                                   Expanded(
-                                    child: Divider(color: Colors.grey.shade300),
+                                    child: Divider(color: Theme.of(context).colorScheme.outlineVariant),
                                   ),
                                   const Padding(
                                     padding: EdgeInsets.symmetric(
@@ -435,16 +517,35 @@ class _LoginUnificadoPageState extends State<LoginUnificadoPage> {
                                     child: Text('ou'),
                                   ),
                                   Expanded(
-                                    child: Divider(color: Colors.grey.shade300),
+                                    child: Divider(color: Theme.of(context).colorScheme.outlineVariant),
                                   ),
                                 ],
                               ),
 
                               const SizedBox(height: 24),
 
-                              GoogleSignInButton(
-                                onPressed: _isLoading ? null : _loginGoogle,
-                              ),
+                              if (kIsWeb) ...[
+                                GoogleSignInButton(
+                                  onPressed:
+                                      _isLoading ? null : GoogleWebAuth.prompt,
+                                ),
+                                const SizedBox(height: 12),
+                                buildGoogleWebButton(),
+                                if (_googleStatus != null) ...[
+                                  const SizedBox(height: 12),
+                                  Text(
+                                    _googleStatus!,
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      color: colorScheme.error,
+                                      fontSize: 13,
+                                    ),
+                                  ),
+                                ],
+                              ] else
+                                GoogleSignInButton(
+                                  onPressed: _isLoading ? null : _loginGoogle,
+                                ),
                             ],
                           ),
                         ),

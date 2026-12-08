@@ -2,6 +2,7 @@
 
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -40,6 +41,17 @@ class _RegisterPageState extends State<RegisterPage> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
     );
+  }
+
+  /// Provider do avatar escolhido.
+  ///
+  /// Na web o `image_picker` devolve em `XFile.path` uma blob URL, e nao um
+  /// caminho de arquivo: `File(path)` de `dart:io` estoura ali. O `kIsWeb`
+  /// manda a blob URL para `NetworkImage`, que o navegador resolve sozinho.
+  ImageProvider? _avatarProvider() {
+    final path = _fotoSelecionadaPath;
+    if (path == null) return null;
+    return kIsWeb ? NetworkImage(path) : FileImage(File(path));
   }
 
   Future<void> _selecionarFoto() async {
@@ -131,10 +143,7 @@ class _RegisterPageState extends State<RegisterPage> {
                         onTap: _isLoading ? null : _selecionarFoto,
                         child: CircleAvatar(
                           radius: 40,
-                          backgroundImage:
-                              _fotoSelecionadaPath != null
-                                  ? FileImage(File(_fotoSelecionadaPath!))
-                                  : null,
+                          backgroundImage: _avatarProvider(),
                           child:
                               _fotoSelecionadaPath == null
                                   ? const Icon(Icons.person, size: 40)

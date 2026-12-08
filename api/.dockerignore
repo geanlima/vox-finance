@@ -1,0 +1,11 @@
+# Sai tudo o que o build nao precisa: reduz o contexto enviado ao daemon e
+# evita que um bin/ local da maquina vaze para dentro da imagem.
+**/bin/
+**/obj/
+**/.vs/
+**/.vscode/
+**/*.user
+Dockerfile
+.dockerignore
+docker-compose.yml
+README.md

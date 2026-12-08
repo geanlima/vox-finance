@@ -6,6 +6,8 @@ import 'package:vox_finance/ui/data/models/categoria_personalizada.dart';
 import 'package:vox_finance/ui/data/modules/categorias/categoria_personalizada_repository.dart';
 import 'package:vox_finance/ui/data/models/lancamento.dart'; // TipoMovimento
 import 'package:vox_finance/ui/core/layout/list_scroll_padding.dart';
+import 'package:vox_finance/ui/core/theme/app_theme.dart';
+import 'package:vox_finance/ui/widgets/pegador_folha.dart';
 
 class CategoriasPersonalizadasPage extends StatefulWidget {
   static const routeName = '/categorias-personalizadas';
@@ -74,6 +76,7 @@ class _CategoriasPersonalizadasPageState
       padding: EdgeInsets.only(bottom: listScrollBottomInset(context)),
                   controller: scrollController,
                   children: [
+                    const PegadorFolha(),
                     Text(
                       existente == null ? 'Nova categoria' : 'Editar categoria',
                       style: const TextStyle(
@@ -248,7 +251,7 @@ class _CategoriasPersonalizadasPageState
                             SlidableAction(
                               onPressed: (_) => _abrirForm(existente: cat),
                               icon: Icons.edit,
-                              backgroundColor: Colors.green.shade600,
+                              backgroundColor: VoxCores.of(context).receita,
                               foregroundColor: Colors.white,
                             ),
                             SlidableAction(
@@ -260,9 +263,6 @@ class _CategoriasPersonalizadasPageState
                           ],
                         ),
                         child: Card(
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16),
-                          ),
                           child: ListTile(
                             leading: CircleAvatar(
                               child: Text(
