@@ -1,6 +1,7 @@
 /// EXEMPLO PRÁTICO: Como integrar a função Zerar Banca no seu projeto
 /// 
 /// Este arquivo mostra exemplos de uso em diferentes cenários
+library;
 
 import 'package:sqflite/sqflite.dart';
 import 'infrastructure/services/zerar_banca_service.dart';

@@ -16,6 +16,8 @@ import 'package:vox_finance/ui/data/modules/lancamentos/lancamento_repository.da
 import 'package:vox_finance/ui/data/models/lembrete.dart';
 import 'package:vox_finance/ui/data/modules/lembretes/lembrete_repository.dart';
 import 'package:vox_finance/ui/core/service/despesas_fixas_service.dart';
+import 'package:vox_finance/ui/core/service/renda_fixa_service.dart';
+import 'package:vox_finance/ui/core/service/saldo_service.dart';
 import 'package:vox_finance/ui/core/service/despesas_fixas_aviso_service.dart';
 import 'package:vox_finance/ui/core/service/metrica_alerta_service.dart';
 import 'package:vox_finance/ui/data/models/categoria_personalizada.dart';
@@ -76,9 +78,7 @@ String _tituloMetricaDashboard(
 ) {
   if (m.escopo == 'forma') {
     final idx = m.formaPagamento;
-    if (idx == null ||
-        idx < 0 ||
-        idx >= FormaPagamento.values.length) {
+    if (idx == null || idx < 0 || idx >= FormaPagamento.values.length) {
       return 'Forma de pagamento';
     }
     final f = FormaPagamento.values[idx];
@@ -135,13 +135,15 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
   final _lancRepo = LancamentoRepository();
   final _lembreteRepo = LembreteRepository();
   final _despesasFixasService = DespesasFixasService();
+  final _rendaFixaService = RendaFixaService();
   final _metricaRepo = MetricaLimiteRepository();
   final _carteiraInvRepo = CarteiraInvestimentoRepository();
   final _cdiCfgRepo = InvestimentoCdiConfigRepository();
   final _cdiSvc = InvestimentoCdiService();
   final _cartaoRepo = CartaoCreditoRepository();
-  late final MetricaAlertaService _metricaAlertaService =
-      MetricaAlertaService(_metricaRepo);
+  late final MetricaAlertaService _metricaAlertaService = MetricaAlertaService(
+    _metricaRepo,
+  );
   final _speech = stt.SpeechToText();
   final _currency = NumberFormat.simpleCurrency(locale: 'pt_BR');
 
@@ -159,6 +161,7 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
   DateTime? _parcelamentosAte;
   String? _baseUltimaFaturaLabel;
   int _qtdParcelamentosEmAberto = 0;
+
   /// Compras parceladas cuja última parcela vence no mês atual e ainda há pendência.
   int _qtdComprasFinalizandoMes = 0;
 
@@ -168,6 +171,10 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
 
   bool _mostrar(BlocoHome bloco) => _blocos.contains(bloco);
 
+  /// O mes em numeros e quanto ha nas contas, para o card de olhar rapido.
+  ResumoDoMes? _resumoMes;
+  double _saldoNasContas = 0;
+
   @override
   void initState() {
     super.initState();
@@ -176,9 +183,9 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
 
   Future<void> _init() async {
     try {
-      _speechDisponivel = await _speech
-          .initialize()
-          .timeout(const Duration(seconds: 4));
+      _speechDisponivel = await _speech.initialize().timeout(
+        const Duration(seconds: 4),
+      );
     } catch (_) {
       _speechDisponivel = false;
     }
@@ -211,6 +218,15 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
       // Garante que as despesas fixas automáticas do mês foram geradas
       // antes de montar as notificações de vencimento.
       await _despesasFixasService.gerarNoMesAtualSeNecessario();
+      // A renda fixa segue a mesma virada de mes que a despesa fixa:
+      // gerar so uma delas era o que fazia o mes nascer no vermelho.
+      await _rendaFixaService.gerarNoMesAtualSeNecessario();
+
+      // Depois da geracao, nao antes: a receita prevista do mes acabou de
+      // nascer e precisa entrar na conta do que ainda esta por receber.
+      final bancoResumo = await DatabaseInitializer.initialize();
+      final resumoMes = await resumoDoMes(bancoResumo, agora);
+      final saldoContas = somaDosSaldos(await saldosDasContas(bancoResumo));
 
       final inicioHoje = DateTime(agora.year, agora.month, agora.day);
       final fimHoje = DateTime(
@@ -233,7 +249,9 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
               )
               .toList();
       final vencidos =
-          pendentes.where((c) => c.dataVencimento.isBefore(inicioHoje)).toList();
+          pendentes
+              .where((c) => c.dataVencimento.isBefore(inicioHoje))
+              .toList();
 
       // ✅ Aviso de parcelamentos: maior vencimento pendente de compras parceladas
       // (não considera grupos de fatura "FATURA_*").
@@ -305,19 +323,20 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
       final faturasCartao = <_FaturaCartaoHomeItem>[];
       // Uma query por cartão: com o card escondido, nem a lista de cartões
       // precisa ser lida.
-      final cartoesValidos = blocos.contains(BlocoHome.faturasCartao)
-          ? (await _cartaoRepo.getCartoesCredito())
-              .where((c) => c.id != null)
-              .where(
-                (c) =>
-                    (c.tipo == TipoCartao.credito ||
-                        c.tipo == TipoCartao.ambos) &&
-                    c.controlaFatura &&
-                    c.diaVencimento != null &&
-                    c.diaFechamento != null,
-              )
-              .toList()
-          : const <CartaoCredito>[];
+      final cartoesValidos =
+          blocos.contains(BlocoHome.faturasCartao)
+              ? (await _cartaoRepo.getCartoesCredito())
+                  .where((c) => c.id != null)
+                  .where(
+                    (c) =>
+                        (c.tipo == TipoCartao.credito ||
+                            c.tipo == TipoCartao.ambos) &&
+                        c.controlaFatura &&
+                        c.diaVencimento != null &&
+                        c.diaFechamento != null,
+                  )
+                  .toList()
+              : const <CartaoCredito>[];
       for (final c in cartoesValidos) {
         final idCartao = c.id!;
         final fatRows = await db.query(
@@ -345,14 +364,16 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
       faturasCartao.sort((a, b) => a.vencimento.compareTo(b.vencimento));
 
       final mostraLembretes = blocos.contains(BlocoHome.lembretes);
-      final lembretesHoje = mostraLembretes
-          ? await _lembreteRepo.pendentesNoIntervalo(inicioHoje, fimHoje)
-          : const <Lembrete>[];
-      final lembretesAtrasados = mostraLembretes
-          ? await _lembreteRepo.pendentesAte(
-              inicioHoje.subtract(const Duration(milliseconds: 1)),
-            )
-          : const <Lembrete>[];
+      final lembretesHoje =
+          mostraLembretes
+              ? await _lembreteRepo.pendentesNoIntervalo(inicioHoje, fimHoje)
+              : const <Lembrete>[];
+      final lembretesAtrasados =
+          mostraLembretes
+              ? await _lembreteRepo.pendentesAte(
+                inicioHoje.subtract(const Duration(milliseconds: 1)),
+              )
+              : const <Lembrete>[];
 
       // ✅ Alertas de métricas (Home + notificação Android)
       String? msg;
@@ -372,8 +393,7 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
             mes: agora.month,
             semana: null,
           );
-          final ativos =
-              mensais.where((m) => m.ativo && m.id != null).toList();
+          final ativos = mensais.where((m) => m.ativo && m.id != null).toList();
           if (ativos.isNotEmpty) {
             final catRepo = CategoriaPersonalizadaRepository();
             final subRepo = SubcategoriaPersonalizadaRepository();
@@ -390,7 +410,12 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
                 metrica: m,
                 referenciaPeriodo: agora,
               );
-              final titulo = _tituloMetricaDashboard(m, cats, subsByCat, cartoes);
+              final titulo = _tituloMetricaDashboard(
+                m,
+                cats,
+                subsByCat,
+                cartoes,
+              );
               linhas.add(
                 _OrcamentoMesLinha(
                   metrica: m,
@@ -412,6 +437,8 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
       if (!mounted) return;
       setState(() {
         _blocos = blocos;
+        _resumoMes = resumoMes;
+        _saldoNasContas = saldoContas;
         _vencimentosHoje = deHoje;
         _vencidos = vencidos;
         _parcelamentosAte = parcelamentosAte;
@@ -433,9 +460,9 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
 
         final m = _msgMetrica;
         if (m != null) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(m)),
-          );
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(m)));
           setState(() => _msgMetrica = null);
         }
       });
@@ -443,6 +470,7 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
       if (!mounted) return;
       setState(() {
         _error = e.toString();
+        _resumoMes = null;
         _vencimentosHoje = const [];
         _vencidos = const [];
         _parcelamentosAte = null;
@@ -470,8 +498,9 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
       if (last == diaKey) return;
 
       final carteiras = await _carteiraInvRepo.listar();
-      final cdiCarteiras =
-          carteiras.where((c) => c.layout == 'cdi_faixas' && c.id != null);
+      final cdiCarteiras = carteiras.where(
+        (c) => c.layout == 'cdi_faixas' && c.id != null,
+      );
 
       for (final c in cdiCarteiras) {
         final idCarteira = c.id!;
@@ -570,7 +599,8 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
                     ),
                   ),
                   TextButton(
-                    onPressed: () => _goMainArgs('/lancamentos', prox.vencimento),
+                    onPressed:
+                        () => _goMainArgs('/lancamentos', prox.vencimento),
                     child: const Text('Ver'),
                   ),
                 ],
@@ -585,12 +615,15 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
                 // é um número como outro qualquer — e `R$ 0,00` em vermelho,
                 // que era o que aparecia em 3 das 5 linhas, é o oposto de um
                 // alarme.
-                final atrasada = !f.pago &&
-                    f.vencimento.isBefore(DateTime(
-                      DateTime.now().year,
-                      DateTime.now().month,
-                      DateTime.now().day,
-                    ));
+                final atrasada =
+                    !f.pago &&
+                    f.vencimento.isBefore(
+                      DateTime(
+                        DateTime.now().year,
+                        DateTime.now().month,
+                        DateTime.now().day,
+                      ),
+                    );
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 10),
                   child: InkWell(
@@ -612,8 +645,9 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
                                 'Venc. $v · $status',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: tt.bodySmall
-                                    ?.copyWith(color: cs.onSurfaceVariant),
+                                style: tt.bodySmall?.copyWith(
+                                  color: cs.onSurfaceVariant,
+                                ),
                               ),
                             ],
                           ),
@@ -624,9 +658,10 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
                         // dizendo a mesma coisa.
                         MoneyText(
                           f.valor,
-                          sentido: atrasada
-                              ? SentidoValor.atrasado
-                              : SentidoValor.neutro,
+                          sentido:
+                              atrasada
+                                  ? SentidoValor.atrasado
+                                  : SentidoValor.neutro,
                         ),
                       ],
                     ),
@@ -756,9 +791,7 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
                   style: TextStyle(
                     fontWeight: FontWeight.w900,
                     color:
-                        pctRaw >= m.alertaPct2
-                            ? cs.error
-                            : cs.onSurfaceVariant,
+                        pctRaw >= m.alertaPct2 ? cs.error : cs.onSurfaceVariant,
                     fontSize: 12,
                   ),
                 ),
@@ -808,6 +841,131 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
     );
   }
 
+  /// O mes em tres numeros, mais o que ha hoje somando as contas.
+  ///
+  /// Separa deliberadamente o realizado da previsao: a linha de cima so conta
+  /// o que ja se moveu (lancamento pago), e o previsto fica numa linha
+  /// propria, abaixo. Misturar os dois era o que fazia o usuario achar que
+  /// tinha dinheiro que ainda nao entrou.
+  Widget _entrouSaiuSobrouCard(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
+    final vox = VoxCores.of(context);
+    final resumo = _resumoMes;
+    final mesLabel = DateFormat('MMMM', 'pt_BR').format(DateTime.now());
+
+    if (resumo == null) {
+      return const Card(child: SizedBox(height: 92));
+    }
+
+    final sobrou = resumo.sobrou;
+    final temPrevisao = resumo.previstoAReceber > 0 || resumo.aPagar > 0;
+
+    Widget numero(String rotulo, double valor, Color cor) {
+      return Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              rotulo,
+              style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant),
+            ),
+            const SizedBox(height: 2),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                _currency.format(valor),
+                style: tt.titleMedium?.copyWith(
+                  color: cor,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Card(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: () => _goMain('/contas-bancarias'),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: cs.primary.withOpacity(0.10),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Icon(
+                      Icons.account_balance_wallet_outlined,
+                      color: cs.primary,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('O mês de $mesLabel', style: tt.titleSmall),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Nas contas hoje: ${_currency.format(_saldoNasContas)}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: tt.bodySmall?.copyWith(
+                            color:
+                                _saldoNasContas < 0
+                                    ? cs.error
+                                    : cs.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              const Divider(height: 1),
+              const SizedBox(height: 10),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  numero('Entrou', resumo.entrou, vox.receita),
+                  numero('Saiu', resumo.saiu, cs.error),
+                  numero(
+                    'Sobrou',
+                    sobrou,
+                    sobrou < 0 ? cs.error : cs.onSurface,
+                  ),
+                ],
+              ),
+              if (temPrevisao) ...[
+                const SizedBox(height: 8),
+                Text(
+                  'Ainda previsto: '
+                  '${_currency.format(resumo.previstoAReceber)} a receber, '
+                  '${_currency.format(resumo.aPagar)} a pagar — '
+                  'fecharia em ${_currency.format(resumo.sobrariaNoFim)}',
+                  style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _orcamentoMesCard(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
@@ -843,10 +1001,7 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          'Orçamento de $mesLabel',
-                          style: tt.titleSmall,
-                        ),
+                        Text('Orçamento de $mesLabel', style: tt.titleSmall),
                         const SizedBox(height: 2),
                         // Sem FittedBox: ele encolhia a frase até caber numa
                         // linha só, o que numa coluna de ~200px dava algo
@@ -859,8 +1014,9 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
                                   '${plural(_orcamentoMesLinhas.length, 'mensal ativa', 'mensais ativas')}.',
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: tt.bodySmall
-                              ?.copyWith(color: cs.onSurfaceVariant),
+                          style: tt.bodySmall?.copyWith(
+                            color: cs.onSurfaceVariant,
+                          ),
                         ),
                       ],
                     ),
@@ -888,23 +1044,27 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
                       physics: const NeverScrollableScrollPhysics(),
                       padding: EdgeInsets.zero,
                       itemCount: itens.length,
-                      separatorBuilder: (context, index) => const SizedBox(height: 4),
-                      itemBuilder: (context, i) => _orcamentoMesMetricaTile(
-                        context: context,
-                        linha: itens[i],
-                      ),
+                      separatorBuilder:
+                          (context, index) => const SizedBox(height: 4),
+                      itemBuilder:
+                          (context, i) => _orcamentoMesMetricaTile(
+                            context: context,
+                            linha: itens[i],
+                          ),
                     );
                   },
                 ),
                 if (_orcamentoMesLinhas.length > maxLinhas)
-                  Builder(builder: (_) {
-                    final resto = _orcamentoMesLinhas.length - maxLinhas;
-                    return Text(
-                      '+ ${contar(resto, 'outra', 'outras')} em Métricas',
-                      textAlign: TextAlign.center,
-                      style: tt.labelLarge?.copyWith(color: cs.primary),
-                    );
-                  }),
+                  Builder(
+                    builder: (_) {
+                      final resto = _orcamentoMesLinhas.length - maxLinhas;
+                      return Text(
+                        '+ ${contar(resto, 'outra', 'outras')} em Métricas',
+                        textAlign: TextAlign.center,
+                        style: tt.labelLarge?.copyWith(color: cs.primary),
+                      );
+                    },
+                  ),
               ] else ...[
                 // A explicação do que é um orçamento só aparece para quem
                 // ainda não tem nenhum. Quando há métricas, o subtítulo já
@@ -1042,10 +1202,7 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
                           textAlign: TextAlign.center,
                         ),
                         const SizedBox(height: 8),
-                        Text(
-                          _error!,
-                          textAlign: TextAlign.center,
-                        ),
+                        Text(_error!, textAlign: TextAlign.center),
                         const SizedBox(height: 12),
                         FilledButton.icon(
                           onPressed: _load,
@@ -1071,7 +1228,7 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
                     );
                   },
                 ),
-    ),
+      ),
     );
   }
 
@@ -1081,6 +1238,7 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
   /// esconder um bloco deixaria um buraco de 12px no lugar dele.
   List<Widget> _cardsVisiveis(BuildContext context) {
     return [
+      if (_mostrar(BlocoHome.entrouSaiuSobrou)) _entrouSaiuSobrouCard(context),
       // Primeiro da lista: e o card de olhar rapido, o que responde "como
       // esta o mes" sem abrir mais nada.
       if (_mostrar(BlocoHome.resumoMes))
@@ -1091,12 +1249,15 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
         _actionCard(
           context: context,
           icon: Icons.insights_outlined,
-          title: _alertasMetricas.length == 1
-              ? '1 métrica em atenção'
-              : '${_alertasMetricas.length} métricas em atenção',
+          title:
+              _alertasMetricas.length == 1
+                  ? '1 métrica em atenção'
+                  : '${_alertasMetricas.length} métricas em atenção',
           subtitle: _alertasMetricas
               .take(3)
-              .map((a) => '${a.consumo.percentual.toStringAsFixed(0)}% do limite')
+              .map(
+                (a) => '${a.consumo.percentual.toStringAsFixed(0)}% do limite',
+              )
               .join(' • '),
           onTap: () => _goMain(MetricasPage.routeName),
           ctaText: 'Ver',
@@ -1109,9 +1270,10 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
         _actionCard(
           context: context,
           icon: Icons.view_timeline_outlined,
-          title: _qtdParcelamentosEmAberto == 1
-              ? '1 parcelamento em aberto'
-              : '$_qtdParcelamentosEmAberto parcelamentos em aberto',
+          title:
+              _qtdParcelamentosEmAberto == 1
+                  ? '1 parcelamento em aberto'
+                  : '$_qtdParcelamentosEmAberto parcelamentos em aberto',
           subtitle:
               'Até ${DateFormat('dd/MM/yyyy').format(_parcelamentosAte!)}'
               '${_baseUltimaFaturaLabel == null ? '' : ' · base: última fatura $_baseUltimaFaturaLabel'}',
@@ -1120,61 +1282,72 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
           onCta: () => _goMain('/parcelamentos'),
           accent: Theme.of(context).colorScheme.primary,
         ),
-      if (_mostrar(BlocoHome.comprasFinalizando) && _qtdComprasFinalizandoMes > 0)
+      if (_mostrar(BlocoHome.comprasFinalizando) &&
+          _qtdComprasFinalizandoMes > 0)
         _actionCard(
           context: context,
           icon: Icons.event_available_outlined,
-          title: _qtdComprasFinalizandoMes == 1
-              ? '1 compra finaliza este mês'
-              : '$_qtdComprasFinalizandoMes compras finalizam este mês',
+          title:
+              _qtdComprasFinalizandoMes == 1
+                  ? '1 compra finaliza este mês'
+                  : '$_qtdComprasFinalizandoMes compras finalizam este mês',
           subtitle:
               'Última parcela em ${DateFormat('MM/yyyy').format(DateTime.now())}',
-          onTap: () =>
-              _goMainArgs('/parcelamentos', {'filtro': 'finalizandoMes'}),
+          onTap:
+              () => _goMainArgs('/parcelamentos', {'filtro': 'finalizandoMes'}),
           ctaText: 'Ver',
-          onCta: () =>
-              _goMainArgs('/parcelamentos', {'filtro': 'finalizandoMes'}),
+          onCta:
+              () => _goMainArgs('/parcelamentos', {'filtro': 'finalizandoMes'}),
           accent: Theme.of(context).colorScheme.primary,
         ),
       if (_mostrar(BlocoHome.vencimentos))
         _actionCard(
           context: context,
           icon: Icons.notifications_active_outlined,
-          title: (_vencimentosHoje.isEmpty && _vencidos.isEmpty)
-              ? 'Nenhum vencimento para hoje'
-              : (_vencidos.isNotEmpty
-                  ? '${contar(_vencidos.length, 'vencido', 'vencidos')} • ${_vencimentosHoje.length} para hoje'
-                  : '${contar(_vencimentosHoje.length, 'vencimento', 'vencimentos')} para hoje'),
-          subtitle: (_vencimentosHoje.isEmpty && _vencidos.isEmpty)
-              ? 'Tudo certo por hoje.'
-              : [..._vencidos, ..._vencimentosHoje]
-                  .take(3)
-                  .map((e) =>
-                      '${e.descricao} (${DateFormat('dd/MM').format(e.dataVencimento)})')
-                  .join(' • '),
+          title:
+              (_vencimentosHoje.isEmpty && _vencidos.isEmpty)
+                  ? 'Nenhum vencimento para hoje'
+                  : (_vencidos.isNotEmpty
+                      ? '${contar(_vencidos.length, 'vencido', 'vencidos')} • ${_vencimentosHoje.length} para hoje'
+                      : '${contar(_vencimentosHoje.length, 'vencimento', 'vencimentos')} para hoje'),
+          subtitle:
+              (_vencimentosHoje.isEmpty && _vencidos.isEmpty)
+                  ? 'Tudo certo por hoje.'
+                  : [..._vencidos, ..._vencimentosHoje]
+                      .take(3)
+                      .map(
+                        (e) =>
+                            '${e.descricao} (${DateFormat('dd/MM').format(e.dataVencimento)})',
+                      )
+                      .join(' • '),
           onTap: () => _goMain('/contas-pagar'),
           ctaText: 'Ver',
           onCta: () => _goMain('/contas-pagar'),
-          accent: _vencidos.isNotEmpty
-              ? Theme.of(context).colorScheme.error
-              : VoxCores.of(context).atencao,
+          accent:
+              _vencidos.isNotEmpty
+                  ? Theme.of(context).colorScheme.error
+                  : VoxCores.of(context).atencao,
         ),
       if (_mostrar(BlocoHome.lembretes))
         _actionCard(
           context: context,
           icon: Icons.alarm,
-          title: (_lembretesHoje.isEmpty && _lembretesAtrasados.isEmpty)
-              ? 'Nenhum lembrete pendente'
-              : (_lembretesAtrasados.isNotEmpty
-                  ? '${contar(_lembretesAtrasados.length, 'atrasado', 'atrasados')} • ${_lembretesHoje.length} para hoje'
-                  : '${contar(_lembretesHoje.length, 'lembrete', 'lembretes')} para hoje'),
-          subtitle: (_lembretesHoje.isEmpty && _lembretesAtrasados.isEmpty)
-              ? 'Tudo certo por enquanto.'
-              : [..._lembretesAtrasados, ..._lembretesHoje]
-                  .take(3)
-                  .map((e) =>
-                      '${e.titulo} (${DateFormat('dd/MM HH:mm').format(e.dataHora)})')
-                  .join(' • '),
+          title:
+              (_lembretesHoje.isEmpty && _lembretesAtrasados.isEmpty)
+                  ? 'Nenhum lembrete pendente'
+                  : (_lembretesAtrasados.isNotEmpty
+                      ? '${contar(_lembretesAtrasados.length, 'atrasado', 'atrasados')} • ${_lembretesHoje.length} para hoje'
+                      : '${contar(_lembretesHoje.length, 'lembrete', 'lembretes')} para hoje'),
+          subtitle:
+              (_lembretesHoje.isEmpty && _lembretesAtrasados.isEmpty)
+                  ? 'Tudo certo por enquanto.'
+                  : [..._lembretesAtrasados, ..._lembretesHoje]
+                      .take(3)
+                      .map(
+                        (e) =>
+                            '${e.titulo} (${DateFormat('dd/MM HH:mm').format(e.dataHora)})',
+                      )
+                      .join(' • '),
           onTap: () => _goMain('/lembretes'),
           ctaText: 'Ver',
           onCta: () => _goMain('/lembretes'),

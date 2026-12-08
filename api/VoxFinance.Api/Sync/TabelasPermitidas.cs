@@ -1,4 +1,4 @@
-namespace VoxFinance.Api.Sync;
+﻿namespace VoxFinance.Api.Sync;
 
 /// <summary>
 /// Lista do que o servidor aceita guardar.
@@ -29,6 +29,8 @@ public static class TabelasPermitidas
         "investimento_bluminers_config",
         "investimento_bluminers_rentabilidade",
         "monitoramento_precos",
+        "estabelecimentos",
+        "produtos",
 
         // primeiro nivel
         "subcategorias_personalizadas",
@@ -40,6 +42,8 @@ public static class TabelasPermitidas
 
         // lancamentos e dependentes
         "lancamentos",
+        "mesas",
+        "consumo_itens",
         "conta_pagar",
         "fatura_cartao_lancamento",
         "investimento_cdi_movimentos",

@@ -99,6 +99,13 @@ const List<SyncTable> kSyncTables = [
   }),
   SyncTable('investimento_bluminers_rentabilidade'),
   SyncTable('monitoramento_precos'),
+  // Onde o cardapio foi lido. Antes de produtos: e pai dele.
+  SyncTable('estabelecimentos'),
+  // Catalogo lido de cardapio: a foto e tirada no celular, e o produto tem
+  // de aparecer tambem na web para lancar a conta de lá.
+  SyncTable('produtos', fks: {
+    'id_estabelecimento': 'estabelecimentos',
+  }),
 
   // ---- primeiro nivel de dependencia ----
   SyncTable('subcategorias_personalizadas', fks: {
@@ -130,6 +137,15 @@ const List<SyncTable> kSyncTables = [
   }),
 
   // ---- o que depende de lancamentos ----
+  SyncTable('mesas', fks: {
+    'id_estabelecimento': 'estabelecimentos',
+    'id_lancamento': 'lancamentos',
+  }),
+  SyncTable('consumo_itens', fks: {
+    'id_mesa': 'mesas',
+    'id_lancamento': 'lancamentos',
+    'id_produto': 'produtos',
+  }),
   SyncTable('conta_pagar', fks: {
     'id_cartao': 'cartao_credito',
     'id_conta': 'conta_bancaria',

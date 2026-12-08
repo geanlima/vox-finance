@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:vox_finance/sync/sync_registry.dart';
+import 'package:vox_finance/ui/data/database/database_config.dart';
 import 'package:vox_finance/ui/data/migrations/migration_factory.dart';
 
 /// Os gatilhos sao o que permite sincronizar sem reescrever as ~689 chamadas
@@ -202,7 +203,20 @@ void main() {
 
   group('cobertura', () {
     test('toda tabela do registro tem os tres gatilhos', () async {
-      final nomes = (await db.rawQuery(
+      // Banco proprio na versao atual do schema: as tabelas do registro nao
+      // nasceram todas na v63 (`produtos` e `consumo_itens` chegaram na v65),
+      // e a v63 pula de proposito tabela que ainda nao existe. A garantia que
+      // interessa e sobre o banco de hoje.
+      final atual = await factory.openDatabase(
+        '${dir.path}/atual.db',
+        options: OpenDatabaseOptions(
+          version: DatabaseConfig.dbVersion,
+          onCreate: (db, v) => MigrationFactory.create(db, v),
+        ),
+      );
+      addTearDown(atual.close);
+
+      final nomes = (await atual.rawQuery(
         "SELECT name FROM sqlite_master WHERE type = 'trigger'",
       )).map((r) => r['name'] as String).toSet();
 
