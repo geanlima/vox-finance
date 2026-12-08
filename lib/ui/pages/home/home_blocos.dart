@@ -9,6 +9,14 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// para outro bloco, em silencio. A chave nunca deve ser renomeada; o nome do
 /// enum e o titulo, sim.
 enum BlocoHome {
+  entrouSaiuSobrou(
+    chave: 'entrou_saiu_sobrou',
+    titulo: 'Entrou, saiu e sobrou',
+    descricao:
+        'O mês em três números, mais quanto há hoje somando as contas. '
+        'Separa o que já se moveu do que ainda é previsão.',
+    icone: Icons.account_balance_wallet_outlined,
+  ),
   resumoMes(
     chave: 'resumo_mes',
     titulo: 'Gastos do mês',

@@ -575,7 +575,7 @@ class _ComparativoGanhosGastosPageState
                       children: [
                         Expanded(
                           child: DropdownButtonFormField<int>(
-                            value: _mesBase.month,
+                            initialValue: _mesBase.month,
                             decoration: const InputDecoration(
                               labelText: 'Mês base',
                               border: OutlineInputBorder(),
@@ -599,7 +599,7 @@ class _ComparativoGanhosGastosPageState
                         const SizedBox(width: 10),
                         Expanded(
                           child: DropdownButtonFormField<int>(
-                            value: _mesBase.year,
+                            initialValue: _mesBase.year,
                             decoration: const InputDecoration(
                               labelText: 'Ano base',
                               border: OutlineInputBorder(),
@@ -687,7 +687,7 @@ class _ComparativoGanhosGastosPageState
                           children: [
                             DropdownButtonFormField<int>(
                               isDense: true,
-                              value: _meses,
+                              initialValue: _meses,
                               decoration: const InputDecoration(
                                 labelText: 'Período',
                                 border: OutlineInputBorder(),

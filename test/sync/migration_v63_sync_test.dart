@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:vox_finance/sync/sync_registry.dart';
+import 'package:vox_finance/ui/data/database/database_config.dart';
 import 'package:vox_finance/ui/data/migrations/migration_factory.dart';
 import 'package:vox_finance/ui/data/migrations/migration_v63_sync.dart';
 
@@ -75,16 +76,33 @@ void main() {
         ),
       );
 
+  /// Reabre na versao atual do schema.
+  ///
+  /// As tabelas do registro nao nasceram todas na v63 -- `produtos` e
+  /// `consumo_itens` chegaram na v65. Conferir a cobertura do registro num
+  /// banco parado na 63 cobraria coluna de tabela que ainda nao existe, e a
+  /// v63 (de proposito) pula tabela ausente. O que o sync precisa garantir e
+  /// que **no banco de hoje** nenhuma tabela do registro ficou de fora.
+  Future<Database> abrirNaVersaoAtual() => factory.openDatabase(
+        caminho,
+        options: OpenDatabaseOptions(
+          version: DatabaseConfig.dbVersion,
+          onCreate: (db, v) => MigrationFactory.create(db, v),
+          onUpgrade: (db, antiga, nova) =>
+              MigrationFactory.upgrade(db, antiga, nova),
+        ),
+      );
+
   Future<Set<String>> colunasDe(Database db, String tabela) async {
     final info = await db.rawQuery('PRAGMA table_info($tabela);');
     return info.map((c) => c['name'] as String).toSet();
   }
 
-  group('upgrade de 62 para 63', () {
+  group('cobertura do registro no banco atual', () {
     test('cria as cinco colunas de sync em todas as tabelas do registro',
         () async {
       await criarBancoV62ComDados();
-      final db = await abrirV63();
+      final db = await abrirNaVersaoAtual();
       addTearDown(db.close);
 
       for (final tabela in kSyncTables) {
@@ -98,6 +116,9 @@ void main() {
         }
       }
     });
+  });
+
+  group('upgrade de 62 para 63', () {
 
     test('gera um UUID valido e unico para cada linha que ja existia',
         () async {

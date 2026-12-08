@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using VoxFinance.Api.Sync;
 using Xunit;
 
@@ -138,9 +138,15 @@ public class ContratoJsonTests
         // A allowlist do servidor e a lista do app sao arquivos diferentes em
         // linguagens diferentes. Este numero e o detector mais barato de
         // divergencia; `GET /sync/tabelas` e o detector em producao.
-        Assert.Equal(25, TabelasPermitidas.Nomes.Count);
+        Assert.Equal(29, TabelasPermitidas.Nomes.Count);
         Assert.True(TabelasPermitidas.Aceita("lancamentos"));
         Assert.True(TabelasPermitidas.Aceita("investimento_cdi_config"));
+        // O cardapio por foto e a mesa: tabelas novas, e as que o app mais
+        // recentemente passou a subir.
+        Assert.True(TabelasPermitidas.Aceita("estabelecimentos"));
+        Assert.True(TabelasPermitidas.Aceita("produtos"));
+        Assert.True(TabelasPermitidas.Aceita("mesas"));
+        Assert.True(TabelasPermitidas.Aceita("consumo_itens"));
         Assert.False(TabelasPermitidas.Aceita("usuarios"));
         Assert.False(TabelasPermitidas.Aceita("investimento_bluminers_movimentos"));
     }

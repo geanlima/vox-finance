@@ -25,9 +25,13 @@ import 'package:vox_finance/ui/pages/faturas_salvas/faturas_salvas_page.dart';
 import 'package:vox_finance/ui/pages/settings/backup_restore_cloud_page.dart';
 import 'package:vox_finance/ui/pages/parcelamentos/parcelamentos_page.dart';
 import 'package:vox_finance/ui/pages/monitoramento_precos/monitoramento_precos_page.dart';
+import 'package:vox_finance/ui/pages/importacao/importar_extrato_page.dart';
+import 'package:vox_finance/ui/pages/cardapio/estabelecimentos_page.dart';
+import 'package:vox_finance/ui/pages/cardapio/mesas_page.dart';
 import 'package:vox_finance/ui/pages/planejamentos/planejamentos_despesa_list_page.dart';
 import 'package:vox_finance/ui/pages/pessoas_me_devem/pessoas_me_devem_page.dart';
 import 'package:vox_finance/ui/pages/comparativo/comparativo_ganhos_gastos_page.dart';
+import 'package:vox_finance/ui/pages/previsao/previsao_fluxo_caixa_page.dart';
 import 'package:vox_finance/v2/presentation/pages/ia_chat/ia_chat_page.dart';
 import 'package:vox_finance/ui/core/utils/plural.dart';
 
@@ -441,6 +445,11 @@ class _AppDrawerState extends State<AppDrawer> {
                   title: 'Contas a pagar',
                   route: '/contas-pagar',
                 ),
+                _subItem(
+                  icon: Icons.upload_file_outlined,
+                  title: 'Importar extrato (OFX/CSV)',
+                  route: ImportarExtratoPage.routeName,
+                ),
               ],
             ),
             _treeGroup(
@@ -451,6 +460,16 @@ class _AppDrawerState extends State<AppDrawer> {
                   icon: Icons.local_offer_outlined,
                   title: 'Monitoramento de preços',
                   route: MonitoramentoPrecosPage.routeName,
+                ),
+                _subItem(
+                  icon: Icons.table_restaurant_outlined,
+                  title: 'Mesas (conta do bar)',
+                  route: MesasPage.routeName,
+                ),
+                _subItem(
+                  icon: Icons.storefront_outlined,
+                  title: 'Locais e cardápios',
+                  route: EstabelecimentosPage.routeName,
                 ),
                 _subItem(
                   icon: Icons.event_note_outlined,
@@ -498,6 +517,11 @@ class _AppDrawerState extends State<AppDrawer> {
                   icon: Icons.swap_vert,
                   title: 'Comparativo (Ganhos x Gastos)',
                   route: ComparativoGanhosGastosPage.routeName,
+                ),
+                _subItem(
+                  icon: Icons.trending_up,
+                  title: 'Previsão de fluxo',
+                  route: PrevisaoFluxoCaixaPage.routeName,
                 ),
               ],
             ),

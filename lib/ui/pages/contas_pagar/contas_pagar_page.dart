@@ -16,6 +16,7 @@ import 'package:vox_finance/ui/data/service/db_service.dart';
 import 'package:vox_finance/ui/widgets/app_drawer.dart';
 import 'package:vox_finance/ui/core/service/ia_service.dart';
 import 'package:vox_finance/ui/core/service/despesas_fixas_service.dart';
+import 'package:vox_finance/ui/core/service/renda_fixa_service.dart';
 import 'package:vox_finance/ui/core/utils/currency_input_formatter.dart';
 
 import 'conta_pagar_detalhe.dart';
@@ -82,6 +83,7 @@ class _ContasPagarPageState extends State<ContasPagarPage> {
   final CartaoCreditoRepository _cartaoLancamento = CartaoCreditoRepository();
   final ContaPagarRepository _contaPagarLancamento = ContaPagarRepository();
   final DespesasFixasService _despesasFixasService = DespesasFixasService();
+  final RendaFixaService _rendaFixaService = RendaFixaService();
 
   List<ContaPagarResumo> _resumos = [];
   List<ContaPagarResumo> _resumosBase = [];
@@ -225,13 +227,15 @@ class _ContasPagarPageState extends State<ContasPagarPage> {
 
   Future<void> _bootstrap() async {
     await _despesasFixasService.gerarNoMesAtualSeNecessario();
+    await _rendaFixaService.gerarNoMesAtualSeNecessario();
     await _carregar();
   }
 
   Future<String?> _obterDescricaoFormaPagamento(String grupoParcelas) async {
     // usa os lançamentos daquele grupo de parcelas
-    final lancs =
-        await _repositoryLancamento.getParcelasPorGrupo(grupoParcelas);
+    final lancs = await _repositoryLancamento.getParcelasPorGrupo(
+      grupoParcelas,
+    );
 
     if (lancs.isEmpty) return null;
 
@@ -239,8 +243,8 @@ class _ContasPagarPageState extends State<ContasPagarPage> {
 
     // Se tiver cartão
     if (l.formaPagamento == FormaPagamento.credito && l.idCartao != null) {
-      final CartaoCredito? cartao =
-          await _cartaoLancamento.getCartaoCreditoById(l.idCartao!);
+      final CartaoCredito? cartao = await _cartaoLancamento
+          .getCartaoCreditoById(l.idCartao!);
 
       if (cartao != null) {
         final ultimos =
@@ -312,10 +316,7 @@ class _ContasPagarPageState extends State<ContasPagarPage> {
       final qtd = parcelas.length;
 
       // 🔢 total do grupo (todas as parcelas)
-      final valorTotal = parcelas.fold<double>(
-        0,
-        (soma, c) => soma + c.valor,
-      );
+      final valorTotal = parcelas.fold<double>(0, (soma, c) => soma + c.valor);
 
       // 🔢 total PENDENTE do grupo (somente não pagas)
       final valorPendente = parcelas
@@ -331,8 +332,7 @@ class _ContasPagarPageState extends State<ContasPagarPage> {
 
       final todasPagas = parcelas.every((c) => c.pago);
 
-      final dataCabecalho =
-          parcelas.first.dataCabecalho ?? primeiroVencimento;
+      final dataCabecalho = parcelas.first.dataCabecalho ?? primeiroVencimento;
 
       // pega a forma de pagamento através dos lançamentos (se existirem)
       final formaDescricao = await _obterDescricaoFormaPagamento(grupo);
@@ -366,8 +366,9 @@ class _ContasPagarPageState extends State<ContasPagarPage> {
       final descricao = parcelas.first.descricao;
       final qtd = parcelas.length;
       final valorTotal = parcelas.fold<double>(0, (soma, c) => soma + c.valor);
-      final valorPendente =
-          parcelas.where((c) => !c.pago).fold<double>(0, (soma, c) => soma + c.valor);
+      final valorPendente = parcelas
+          .where((c) => !c.pago)
+          .fold<double>(0, (soma, c) => soma + c.valor);
 
       final primeiroVencimento = parcelas
           .map((c) => c.dataVencimento)
@@ -378,8 +379,7 @@ class _ContasPagarPageState extends State<ContasPagarPage> {
 
       final todasPagas = parcelas.every((c) => c.pago);
       final formaDescricao = await _obterDescricaoFormaPagamento(grupo);
-      final dataCabecalho =
-          parcelas.first.dataCabecalho ?? primeiroVencimento;
+      final dataCabecalho = parcelas.first.dataCabecalho ?? primeiroVencimento;
 
       resumosFaturas.add(
         ContaPagarResumo(
@@ -467,8 +467,9 @@ class _ContasPagarPageState extends State<ContasPagarPage> {
       }
       if (ids.isNotEmpty) {
         final map = await _repositoryLancamento.getByIds(ids);
-        lancs = map.values.toList()
-          ..sort((a, b) => a.dataHora.compareTo(b.dataHora));
+        lancs =
+            map.values.toList()
+              ..sort((a, b) => a.dataHora.compareTo(b.dataHora));
       }
     }
 
@@ -506,8 +507,8 @@ class _ContasPagarPageState extends State<ContasPagarPage> {
                       child: Text(
                         'Lançamentos — ${resumo.descricao}',
                         style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.w800,
-                            ),
+                          fontWeight: FontWeight.w800,
+                        ),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -523,7 +524,9 @@ class _ContasPagarPageState extends State<ContasPagarPage> {
                 SizedBox(
                   height: maxH.clamp(180.0, 520.0),
                   child: ListView.separated(
-      padding: EdgeInsets.only(bottom: listScrollBottomInset(context)),
+                    padding: EdgeInsets.only(
+                      bottom: listScrollBottomInset(context),
+                    ),
                     itemCount: lancs.length,
                     separatorBuilder: (_, __) => const Divider(height: 1),
                     itemBuilder: (context, i) {
@@ -581,7 +584,9 @@ class _ContasPagarPageState extends State<ContasPagarPage> {
     DateTime dataPrimeiroVencimento =
         existente?.primeiroVencimento ?? DateTime.now();
     DateTime dataCabecalho =
-        existente?.dataCabecalho ?? existente?.primeiroVencimento ?? DateTime.now();
+        existente?.dataCabecalho ??
+        existente?.primeiroVencimento ??
+        DateTime.now();
     var modoEdicao = _ModoEdicaoContasPagar.cabecalho;
 
     await showModalBottomSheet(
@@ -651,46 +656,52 @@ class _ContasPagarPageState extends State<ContasPagarPage> {
                                 Builder(
                                   builder: (context) {
                                     final cs = Theme.of(context).colorScheme;
-                                    return SegmentedButton<_ModoEdicaoContasPagar>(
+                                    return SegmentedButton<
+                                      _ModoEdicaoContasPagar
+                                    >(
                                       showSelectedIcon: false,
                                       style: ButtonStyle(
                                         side: WidgetStateProperty.all(
                                           BorderSide(
-                                            color: cs.outline
-                                                .withValues(alpha: 0.35),
+                                            color: cs.outline.withValues(
+                                              alpha: 0.35,
+                                            ),
                                           ),
                                         ),
                                         backgroundColor:
                                             WidgetStateProperty.resolveWith((
-                                          states,
-                                        ) {
-                                          if (states
-                                              .contains(WidgetState.selected)) {
-                                            return cs.primaryContainer;
-                                          }
-                                          return cs.surfaceContainerHighest
-                                              .withValues(alpha: 0.65);
-                                        }),
+                                              states,
+                                            ) {
+                                              if (states.contains(
+                                                WidgetState.selected,
+                                              )) {
+                                                return cs.primaryContainer;
+                                              }
+                                              return cs.surfaceContainerHighest
+                                                  .withValues(alpha: 0.65);
+                                            }),
                                         foregroundColor:
                                             WidgetStateProperty.resolveWith((
-                                          states,
-                                        ) {
-                                          if (states
-                                              .contains(WidgetState.selected)) {
-                                            return cs.onPrimaryContainer;
-                                          }
-                                          return cs.onSurface;
-                                        }),
+                                              states,
+                                            ) {
+                                              if (states.contains(
+                                                WidgetState.selected,
+                                              )) {
+                                                return cs.onPrimaryContainer;
+                                              }
+                                              return cs.onSurface;
+                                            }),
                                         iconColor:
                                             WidgetStateProperty.resolveWith((
-                                          states,
-                                        ) {
-                                          if (states
-                                              .contains(WidgetState.selected)) {
-                                            return cs.onPrimaryContainer;
-                                          }
-                                          return cs.onSurfaceVariant;
-                                        }),
+                                              states,
+                                            ) {
+                                              if (states.contains(
+                                                WidgetState.selected,
+                                              )) {
+                                                return cs.onPrimaryContainer;
+                                              }
+                                              return cs.onSurfaceVariant;
+                                            }),
                                       ),
                                       segments: const [
                                         ButtonSegment(
@@ -834,7 +845,10 @@ class _ContasPagarPageState extends State<ContasPagarPage> {
                                     decoration: BoxDecoration(
                                       borderRadius: BorderRadius.circular(8),
                                       border: Border.all(
-                                        color: Theme.of(context).colorScheme.outlineVariant,
+                                        color:
+                                            Theme.of(
+                                              context,
+                                            ).colorScheme.outlineVariant,
                                       ),
                                     ),
                                     child: Row(
@@ -881,7 +895,10 @@ class _ContasPagarPageState extends State<ContasPagarPage> {
                                     decoration: BoxDecoration(
                                       borderRadius: BorderRadius.circular(8),
                                       border: Border.all(
-                                        color: Theme.of(context).colorScheme.outlineVariant,
+                                        color:
+                                            Theme.of(
+                                              context,
+                                            ).colorScheme.outlineVariant,
                                       ),
                                     ),
                                     child: Row(
@@ -929,7 +946,10 @@ class _ContasPagarPageState extends State<ContasPagarPage> {
                                     decoration: BoxDecoration(
                                       borderRadius: BorderRadius.circular(8),
                                       border: Border.all(
-                                        color: Theme.of(context).colorScheme.outlineVariant,
+                                        color:
+                                            Theme.of(
+                                              context,
+                                            ).colorScheme.outlineVariant,
                                       ),
                                     ),
                                     child: Row(
@@ -960,7 +980,9 @@ class _ContasPagarPageState extends State<ContasPagarPage> {
                                       vertical: 8,
                                     ),
                                     child: Text(
-                                      _dateFormat.format(existente.dataCabecalho),
+                                      _dateFormat.format(
+                                        existente.dataCabecalho,
+                                      ),
                                       style: const TextStyle(fontSize: 16),
                                     ),
                                   ),
@@ -1082,7 +1104,8 @@ class _ContasPagarPageState extends State<ContasPagarPage> {
                                       SnackBar(
                                         content: Text(
                                           modoEdicao ==
-                                                  _ModoEdicaoContasPagar.cabecalho
+                                                  _ModoEdicaoContasPagar
+                                                      .cabecalho
                                               ? 'Cabeçalho atualizado (descrição, '
                                                   'valores e data de referência). '
                                                   'Vencimentos e lançamentos não mudaram.'
@@ -1097,7 +1120,9 @@ class _ContasPagarPageState extends State<ContasPagarPage> {
                                 }
                               },
                               child: Text(
-                                existente == null ? 'Salvar' : 'Salvar alterações',
+                                existente == null
+                                    ? 'Salvar'
+                                    : 'Salvar alterações',
                               ),
                             ),
                           ],
@@ -1130,14 +1155,16 @@ class _ContasPagarPageState extends State<ContasPagarPage> {
           return const VoxEmptyState(
             icone: Icons.task_alt_outlined,
             titulo: 'Nada pendente',
-            descricao: 'Nenhuma conta em aberto no momento. Toque no olho, '
+            descricao:
+                'Nenhuma conta em aberto no momento. Toque no olho, '
                 'na barra de cima, para ver também as já pagas.',
           );
         }
         return VoxEmptyState(
           icone: Icons.receipt_long_outlined,
           titulo: 'Nenhuma conta a pagar',
-          descricao: 'Cadastre uma conta, com parcelas ou não, e acompanhe '
+          descricao:
+              'Cadastre uma conta, com parcelas ou não, e acompanhe '
               'aqui o que vence e o que já foi pago.',
           rotuloAcao: 'Cadastrar conta',
           onAcao: _abrirForm,
@@ -1145,7 +1172,7 @@ class _ContasPagarPageState extends State<ContasPagarPage> {
       }
 
       return ListView.builder(
-      padding: EdgeInsets.only(bottom: listScrollBottomInset(context)),
+        padding: EdgeInsets.only(bottom: listScrollBottomInset(context)),
         itemCount: _resumos.length,
         itemBuilder: (context, index) {
           final resumo = _resumos[index];
@@ -1191,7 +1218,11 @@ class _ContasPagarPageState extends State<ContasPagarPage> {
                   onPressed: (_) => _excluirGrupo(resumo),
                   backgroundColor: danger,
                   borderRadius: BorderRadius.circular(12),
-                  child: const Icon(Icons.delete, size: 28, color: Colors.white),
+                  child: const Icon(
+                    Icons.delete,
+                    size: 28,
+                    color: Colors.white,
+                  ),
                 ),
               ],
             ),
@@ -1204,9 +1235,10 @@ class _ContasPagarPageState extends State<ContasPagarPage> {
                       : (resumo.quantidadeParcelas > 1
                           ? Icons.payments
                           : Icons.schedule),
-                  color: resumo.todasPagas
-                      ? VoxCores.of(context).receita
-                      : (vencida ? colors.error : colors.onSurfaceVariant),
+                  color:
+                      resumo.todasPagas
+                          ? VoxCores.of(context).receita
+                          : (vencida ? colors.error : colors.onSurfaceVariant),
                 ),
                 title: Text(resumo.descricao),
                 // O valor saiu daqui: ele já aparece inteiro no `trailing`.
@@ -1231,16 +1263,16 @@ class _ContasPagarPageState extends State<ContasPagarPage> {
                   children: [
                     MoneyText(
                       resumo.valorTotal,
-                      sentido: vencida
-                          ? SentidoValor.atrasado
-                          : SentidoValor.neutro,
+                      sentido:
+                          vencida ? SentidoValor.atrasado : SentidoValor.neutro,
                     ),
                     if (resumo.quantidadeParcelas > 1)
                       Text(
                         '${resumo.quantidadeParcelas}x de '
                         '${_currency.format(resumo.valorTotal / resumo.quantidadeParcelas)}',
-                        style: theme.textTheme.bodySmall
-                            ?.copyWith(color: colors.onSurfaceVariant),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colors.onSurfaceVariant,
+                        ),
                       ),
                   ],
                 ),
@@ -1307,9 +1339,8 @@ class _ContasPagarPageState extends State<ContasPagarPage> {
                       children: [
                         Text(
                           'Resumo',
-                          style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                                fontWeight: FontWeight.w800,
-                              ),
+                          style: Theme.of(context).textTheme.titleSmall
+                              ?.copyWith(fontWeight: FontWeight.w800),
                         ),
                         const SizedBox(height: 10),
                         Row(
@@ -1379,7 +1410,7 @@ class _ContasPagarPageState extends State<ContasPagarPage> {
             Expanded(child: buildLista()),
           ],
         ),
-    ),
+      ),
     );
   }
 }

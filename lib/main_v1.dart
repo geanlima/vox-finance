@@ -20,6 +20,7 @@ import 'package:vox_finance/ui/pages/renda/minha_renda_page.dart';
 import 'package:vox_finance/ui/pages/cartao/cartao_credito_page.dart';
 import 'package:vox_finance/ui/pages/comparativo/comparativo_mes_page.dart';
 import 'package:vox_finance/ui/pages/comparativo/comparativo_ganhos_gastos_page.dart';
+import 'package:vox_finance/ui/pages/previsao/previsao_fluxo_caixa_page.dart';
 import 'package:vox_finance/ui/pages/contas/contas_page.dart';
 import 'package:vox_finance/ui/pages/contas_pagar/contas_pagar_page.dart';
 import 'package:vox_finance/ui/pages/despesas_fixas/despesas_fixas_page.dart';
@@ -28,6 +29,7 @@ import 'package:vox_finance/ui/pages/settings/backup_restore_cloud_page.dart';
 import 'package:vox_finance/ui/pages/investimentos/carteiras_investimento_page.dart';
 import 'package:vox_finance/ui/pages/lembretes/lembretes_page.dart';
 import 'package:vox_finance/ui/pages/configuracoes/config_tema_page.dart';
+import 'package:vox_finance/ui/pages/configuracoes/limpar_historico_page.dart';
 import 'package:vox_finance/ui/pages/configuracoes/parametros_page.dart';
 import 'package:vox_finance/ui/pages/configuracoes/sobre_page.dart';
 import 'package:vox_finance/ui/pages/integracao/associacao_page.dart';
@@ -36,11 +38,16 @@ import 'package:vox_finance/ui/pages/integracao/faturas_cartao_page.dart';
 import 'package:vox_finance/ui/pages/faturas_salvas/faturas_salvas_page.dart';
 import 'package:vox_finance/ui/pages/parcelamentos/parcelamentos_page.dart';
 import 'package:vox_finance/ui/pages/monitoramento_precos/monitoramento_precos_page.dart';
+import 'package:vox_finance/ui/pages/importacao/importar_extrato_page.dart';
+import 'package:vox_finance/ui/pages/cardapio/cardapio_captura_page.dart';
+import 'package:vox_finance/ui/pages/cardapio/contas_consumidas_page.dart';
+import 'package:vox_finance/ui/pages/cardapio/estabelecimentos_page.dart';
+import 'package:vox_finance/ui/pages/cardapio/mesas_page.dart';
+import 'package:vox_finance/ui/pages/cardapio/produtos_page.dart';
 import 'package:vox_finance/ui/pages/planejamentos/planejamentos_despesa_list_page.dart';
 import 'package:vox_finance/ui/pages/pessoas_me_devem/pessoas_me_devem_page.dart';
 import 'package:vox_finance/ui/widgets/app_drawer.dart';
 import 'package:vox_finance/v2/presentation/pages/ia_chat/ia_chat_page.dart';
-import 'package:vox_finance/v2/presentation/pages/balanco/zerar_banca_page.dart';
 import 'package:vox_finance/ui/widgets/vox_loading.dart';
 
 class VoxFinanceApp extends StatelessWidget {
@@ -155,6 +162,7 @@ class VoxFinanceApp extends StatelessWidget {
       '/comparativo-mes': (_) => const ComparativoMesPage(),
       ComparativoGanhosGastosPage.routeName: (_) =>
           const ComparativoGanhosGastosPage(),
+      PrevisaoFluxoCaixaPage.routeName: (_) => const PrevisaoFluxoCaixaPage(),
       '/minha-renda': (_) => const MinhaRendaPage(),
       BackupRestoreCloudPage.routeName: (_) => const BackupRestoreCloudPage(),
 
@@ -172,13 +180,26 @@ class VoxFinanceApp extends StatelessWidget {
           const AssociarCartaoCreditoPage(),
       FaturasSalvasPage.routeName: (_) => const FaturasSalvasPage(),
       MonitoramentoPrecosPage.routeName: (_) => const MonitoramentoPrecosPage(),
+      ImportarExtratoPage.routeName: (_) => const ImportarExtratoPage(),
+      MesasPage.routeName: (_) => const MesasPage(),
+      EstabelecimentosPage.routeName: (_) => const EstabelecimentosPage(),
+      // O cardápio não se abre mais solto: ele é sempre "o cardápio deste
+      // local". Esta rota continua registrada porque é um link que já existe
+      // por aí (a web usa `#/produtos`), e cair numa tela de erro seria pior
+      // que cair na lista de locais, que é onde o cardápio agora começa.
+      ProdutosPage.routeName: (_) => const EstabelecimentosPage(),
+      CardapioCapturaPage.routeName: (_) => const CardapioCapturaPage(),
+      ContasConsumidasPage.routeName: (_) => const ContasConsumidasPage(),
       PlanejamentosDespesaListPage.routeName: (_) =>
           const PlanejamentosDespesaListPage(),
       PessoasMeDevemPage.routeName: (_) => const PessoasMeDevemPage(),
       IaChatPage.routeName: (_) => IaChatPage(
             drawer: AppDrawer(currentRoute: IaChatPage.routeName),
           ),
-      '/limpar-historico': (_) => const ZerarBancaPage(),
+      // Era a tela da V2, que limpava `vox_finance_v2.db` enquanto o app
+      // real guarda tudo em `vox_finance.db`: o usuario confirmava uma
+      // acao irreversivel e o historico dele continuava inteiro.
+      LimparHistoricoPage.routeName: (_) => const LimparHistoricoPage(),
     };
   }
 }

@@ -33,6 +33,38 @@ class DespesaFixaMesLinha {
 
   /// Valor exibido para o mês (conta ou cadastro).
   double get valorReferencia => conta?.valor ?? fixa.valor;
+
+  /// Quanto se esperava pagar neste mês.
+  ///
+  /// Prefere o previsto guardado na conta ao valor do cadastro: o cadastro
+  /// muda com o tempo, e usá-lo faria um mês antigo exibir uma diferença que
+  /// nunca existiu. O cadastro só entra quando não há conta — mês que ainda
+  /// não foi gerado — ou em conta anterior à v68, que não tem previsão.
+  double get valorPrevistoMes =>
+      conta?.valorPrevisto ?? conta?.valor ?? fixa.valor;
+
+  /// Quanto saiu de fato, e só depois de pago.
+  ///
+  /// Antes do pagamento não existe valor pago: o que a conta carrega é a
+  /// previsão, e mostrá-la como "pago" seria mentira.
+  double? get valorPagoMes =>
+      (conta != null && conta!.pago) ? conta!.valor : null;
+
+  /// O que o mês custou a mais (positivo) ou a menos (negativo) que o previsto.
+  ///
+  /// Nulo quando não há o que comparar — mês em aberto — e também quando os
+  /// dois valores batem, que é o caso comum. Assim a tela só precisa perguntar
+  /// se há diferença, em vez de comparar centavos por conta própria.
+  double? get diferencaDoMes {
+    final pago = valorPagoMes;
+    if (pago == null) return null;
+
+    final diferenca = pago - valorPrevistoMes;
+
+    // Meio centavo de tolerância: a conta vem de ponto flutuante e um resto
+    // de 0,0000001 não é um juro que alguém pagou.
+    return diferenca.abs() < 0.005 ? null : diferenca;
+  }
 }
 
 class ResumoDespesasFixasMes {
